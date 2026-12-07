@@ -36,6 +36,13 @@ describe('OfferListQuery', () => {
     );
     expect(ok({ opensTo: '2026-12-07T08:00:00Z' })).toBe(true);
     expect(ok({ opensFrom: '2026-12-07' })).toBe(false);
+    expect(ok({ opensFrom: '2026-12-07T10:00' })).toBe(false);
+  });
+
+  it('accepts an instant without seconds', () => {
+    expect(parse({ opensFrom: '2026-12-07T10:00+02:00' }).data?.opensFrom?.toISOString()).toBe(
+      '2026-12-07T08:00:00.000Z',
+    );
   });
 
   it('reads page numbers from strings', () => {

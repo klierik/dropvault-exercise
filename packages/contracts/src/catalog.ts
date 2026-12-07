@@ -17,8 +17,11 @@ const int = (min: number, max: number) =>
     .regex(/^\d+$/, 'whole number')
     .transform(Number)
     .pipe(z.int().min(min).max(max));
-// ISO with an explicit offset or Z, so a browser's local zone never leaks into the filter.
-const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
+// ISO with an explicit offset or Z, so a browser's local zone never leaks into the filter. Seconds are optional
+// (`10:00+02:00` is valid ISO 8601).
+const instant = z
+  .union([z.iso.datetime({ offset: true }), z.iso.datetime({ offset: true, precision: -1 })])
+  .transform((s) => new Date(s));
 
 /** Query of GET /offers. Prices in major units (9.99 = 999 cents); opensFrom/opensTo inclusive. */
 export const OfferListQuery = z.strictObject({
