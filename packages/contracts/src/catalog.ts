@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, type Category, DROP_STATES, type DropState, type StockType, type UnitCellState } from './enums.js';
+import { instant } from './instant.js';
 
 /** Largest price in major units that fits price_cents (int4): 2^31 - 1 cents. */
 export const MAX_PRICE = 21_474_836.47;
@@ -17,11 +18,6 @@ const int = (min: number, max: number) =>
     .regex(/^\d+$/, 'whole number')
     .transform(Number)
     .pipe(z.int().min(min).max(max));
-// ISO with an explicit offset or Z, so a browser's local zone never leaks into the filter. Seconds are optional
-// (`10:00+02:00` is valid ISO 8601).
-const instant = z
-  .union([z.iso.datetime({ offset: true }), z.iso.datetime({ offset: true, precision: -1 })])
-  .transform((s) => new Date(s));
 
 /** Query of GET /offers. Prices in major units (9.99 = 999 cents); opensFrom/opensTo inclusive. */
 export const OfferListQuery = z.strictObject({

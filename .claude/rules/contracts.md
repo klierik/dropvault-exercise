@@ -15,6 +15,8 @@ src/
   auth.ts       LoginRequest (zod), SessionUser
   reservations.ts  ReserveRequest (zod: exactly one of qty/serials), ReserveResponse, ReservationView
   catalog.ts    OfferListQuery (zod over query strings: prices in major units ≤ 2 dp, ISO instants with offset, strict), Game, OfferSummary, OfferDetail, OfferPage, UnitCell
+  admin.ts      CreateOfferRequest, UpdateOfferRequest (zod: strict, endsAt > opensAt, at least one field), StockView
+  instant.ts    shared ISO-instant-with-offset parser (internal, not re-exported)
   errors.ts     ErrorCode union, ApiError type
   index.ts      browser-safe entry: nothing that imports node:* goes here
 ```
