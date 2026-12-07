@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_CODES } from './errors.js';
 
 describe('errors', () => {
-  it('ERROR_CODES lists exactly the 18 API error codes', () => {
-    expect(ERROR_CODES).toHaveLength(18);
+  it('ERROR_CODES lists exactly the 19 API error codes', () => {
+    expect(ERROR_CODES).toHaveLength(19);
     expect(ERROR_CODES).toEqual([
       'VALIDATION',
       'UNAUTHENTICATED',
@@ -21,6 +21,7 @@ describe('errors', () => {
       'RESERVATION_NOT_FOUND',
       'GIFT_ALREADY_CLAIMED',
       'GIFT_EXPIRED',
+      'ALREADY_PAID',
       'TOO_MANY_REQUESTS',
       'INTERNAL',
     ]);

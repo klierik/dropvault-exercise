@@ -37,12 +37,14 @@ src/            main.ts, app.module.ts, health.controller.ts
                           (lockHolder, reserveUnits, diagnose, stockCounts, createUnits)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)
+  payments/               POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
+                          PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),
                           inflight-limiter.ts (in-process per-key cap)
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
-  helpers/                app.ts bootTestApp({ extraControllers? }), login.ts insertUser + loginAs,
+  helpers/                app.ts bootTestApp({ extraControllers? }) → { app, clock, db, provider: FakePaymentProvider (fake-provider.ts), close }, login.ts insertUser + loginAs,
                           factories.ts createGame(db, name?), createOffer(db, now, overrides? incl. gameId/category/description) + createPlayer(t, email?, role?) (session signed, no HTTP login)
 ```
 

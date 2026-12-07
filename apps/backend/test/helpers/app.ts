@@ -8,11 +8,15 @@ import { env } from '../../src/config/env.js';
 import { createDb, type Db, PG_POOL, POOL_MAX } from '../../src/db/db.module.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { truncateAll } from '../../src/db/truncate.js';
+import { PAYMENT_PROVIDER } from '../../src/payments/payment-provider.client.js';
+import { FakePaymentProvider } from './fake-provider.js';
 
 export interface TestApp {
   app: INestApplication;
   clock: ControllableClock;
   db: Db;
+  /** Stands in for payment-mock in every integration test: no network. */
+  provider: FakePaymentProvider;
   close(): Promise<void>;
 }
 
@@ -33,17 +37,20 @@ export async function bootTestApp(opts: BootOptions = {}): Promise<TestApp> {
     await truncateAll(db);
 
     const clock = new ControllableClock();
+    const provider = new FakePaymentProvider();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: opts.extraControllers ?? [] })
       .overrideProvider(CLOCK)
       .useValue(clock)
       .overrideProvider(PG_POOL)
       .useValue(pool)
+      .overrideProvider(PAYMENT_PROVIDER)
+      .useValue(provider)
       .compile();
     const app = moduleRef.createNestApplication({ rawBody: true });
     await app.init();
 
     // Closing the app ends the pool (DbModule shutdown hook).
-    return { app, clock, db, close: () => app.close() };
+    return { app, clock, db, provider, close: () => app.close() };
   } catch (e) {
     // Without this an open pool keeps the Vitest worker alive and hides the real failure.
     await pool.end();

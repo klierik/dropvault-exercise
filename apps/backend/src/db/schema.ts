@@ -156,6 +156,8 @@ export const payments = pgTable('payments', {
   providerPaymentId: text('provider_payment_id').notNull().unique(),
   amountCents: integer('amount_cents').notNull(),
   status: paymentStatus('status').notNull(),
+  // The provider's pay page; a repeat checkout while this payment is pending returns it again.
+  payUrl: text('pay_url'),
   createdAt: tstz('created_at').notNull(),
   settledAt: tstz('settled_at'),
 });

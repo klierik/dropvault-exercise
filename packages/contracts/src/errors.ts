@@ -15,6 +15,8 @@ export const ERROR_CODES = [
   'RESERVATION_NOT_FOUND',
   'GIFT_ALREADY_CLAIMED',
   'GIFT_EXPIRED',
+  /** 409: checkout of a reservation whose order is already paid. */
+  'ALREADY_PAID',
   /** 429: too many requests of this user in flight at once. */
   'TOO_MANY_REQUESTS',
   /** Unexpected server error (500); details are logged, never returned. */
