@@ -27,10 +27,14 @@ export class InventoryRepository {
   /**
    * Why a reserve returned too few units. Read-only and run after the rollback: it picks the error code, it never
    * decides anything (a race may make it answer INSUFFICIENT_STOCK for a state that no longer holds).
+   *
+   * For a gift (`gift: true`) the only recipient-dependent answer, LIMIT_REACHED, is checked last, after every
+   * drop and stock check, and `holderId: null` (unknown recipient) always ends there. So a buyer learns neither
+   * whether an account exists nor how many units its owner holds: both get the drop's answer, or the same refusal.
    */
   async diagnose(
     db: Db,
-    p: { offerId: string; holderId: string; qty: number; serials: number[] | null; now: Date },
+    p: { offerId: string; holderId: string | null; qty: number; serials: number[] | null; now: Date; gift: boolean },
   ): Promise<ErrorCode> {
     const { rows } = await db.execute<{
       opens_at: Date;
@@ -55,9 +59,14 @@ export class InventoryRepository {
     if (now < new Date(o.opens_at).getTime()) return 'NOT_OPEN';
     if (now >= new Date(o.ends_at).getTime()) return 'ENDED';
     if (o.paused) return 'PAUSED';
-    if (o.owned + p.qty > o.per_player_limit) return 'LIMIT_REACHED';
+    const overLimit = p.holderId === null || o.owned + p.qty > o.per_player_limit;
+    if (!p.gift && overLimit) return 'LIMIT_REACHED';
     if (p.serials !== null && o.requested_available < p.serials.length) return 'SERIAL_TAKEN';
     if (o.available === 0) return 'SOLD_OUT';
+    if (p.gift) {
+      if (o.available < p.qty) return 'INSUFFICIENT_STOCK';
+      if (overLimit) return 'LIMIT_REACHED';
+    }
     return 'INSUFFICIENT_STOCK';
   }
 

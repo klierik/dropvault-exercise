@@ -149,6 +149,34 @@ describe('POST /reservations', () => {
     expect((await reserve(buyer.cookie, { offerId: id, qty: 2 })).status).toBe(201);
   });
 
+  it('refuses a gift the same way whether the recipient exists or not (no account or purchase probing)', async () => {
+    const now = t.clock.now();
+    const buyer = await createPlayer(t);
+    const atLimit = await createPlayer(t);
+    const gift = (offerId: string, giftEmail: string, qty = 1) => reserve(buyer.cookie, { offerId, qty, giftEmail });
+    const same = async (offerId: string, qty: number, code: string) => {
+      const known = await gift(offerId, atLimit.email, qty);
+      const unknown = await gift(offerId, 'nobody@dropvault.test', qty);
+      expect(known.status, code).toBe(409);
+      expect(known.body.error.code).toBe(code);
+      expect(unknown.body).toEqual(known.body);
+    };
+
+    // Ended drop: the drop's state is the answer, not who the recipient is.
+    const ended = await offer({ opensAt: new Date(now.getTime() - 3_600_000), endsAt: now });
+    await same(ended.id, 1, 'ENDED');
+
+    // Sold out, recipient at limit 2: SOLD_OUT for every qty, so qty cannot count the recipient's units.
+    const soldOut = await offer({ stockTotal: 2, perPlayerLimit: 2 });
+    expect((await reserve(atLimit.cookie, { offerId: soldOut.id, qty: 2 })).status).toBe(201);
+    for (const qty of [1, 2, 3]) await same(soldOut.id, qty, 'SOLD_OUT');
+
+    // Too little stock left for the request: INSUFFICIENT_STOCK for both.
+    const low = await offer({ stockTotal: 3, perPlayerLimit: 2 });
+    expect((await reserve(atLimit.cookie, { offerId: low.id, qty: 2 })).status).toBe(201);
+    await same(low.id, 2, 'INSUFFICIENT_STOCK');
+  });
+
   it('lets an admin reserve', async () => {
     const { id } = await offer();
     const admin = await createPlayer(t, undefined, 'admin');

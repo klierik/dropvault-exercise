@@ -40,54 +40,68 @@ export class ReservationsService {
     }
     const qty = serials?.length ?? req.qty!;
 
-    let holderId = user.id;
-    if (isGift) {
-      const recipient = await this.reservations.findUserByEmail(this.db, req.giftEmail!);
-      if (!recipient) throw new DomainError('GIFT_NOT_ALLOWED', 409, GIFT_REFUSED);
-      holderId = recipient.id;
-    }
+    let holderId: string | null = user.id;
+    if (isGift) holderId = (await this.reservations.findUserByEmail(this.db, req.giftEmail!))?.id ?? null;
 
-    try {
-      return await withTx(this.db, async (tx) => {
-        await this.inventory.lockHolder(tx, holderId, req.offerId);
-        const held = await this.reservations.insertHeld(tx, {
-          offerId: req.offerId,
-          buyerId: user.id,
-          holderId,
-          qty,
-          serials,
-          now,
-        });
-        if (!held) throw new ShortReserve();
-        const got = await this.inventory.reserveUnits(tx, {
-          offerId: req.offerId,
-          holderId,
-          reservationId: held.id,
-          qty,
-          serials,
-          now,
-          reservedUntil: held.expiresAt,
-        });
-        if (got.length < qty) throw new ShortReserve();
-        const numbered = offer.stockType === 'numbered';
-        if (numbered && serials === null) await this.reservations.setSerials(tx, held.id, got);
+    // An unknown recipient skips the transaction (there is no one to hold units) and goes straight to the same
+    // diagnose as a refused known one, so the answer never depends on whether the account exists.
+    if (holderId !== null) {
+      const numbered = offer.stockType === 'numbered';
+      const recordSerials = numbered && serials === null;
+      const reserved = await this.tryReserve({ buyerId: user.id, holderId, offerId: req.offerId, qty, serials, now, recordSerials });
+      if (reserved) {
         return {
-          reservationId: held.id,
+          reservationId: reserved.id,
           offerId: req.offerId,
           holderIsGift: isGift,
-          serials: numbered ? got : null,
+          serials: numbered ? reserved.serials : null,
           qty,
-          expiresAt: held.expiresAt.toISOString(),
+          expiresAt: reserved.expiresAt.toISOString(),
         };
-      });
-    } catch (e) {
-      if (!(e instanceof ShortReserve)) throw e;
+      }
     }
 
-    const code = await this.inventory.diagnose(this.db, { offerId: req.offerId, holderId, qty, serials, now });
+    const code = await this.inventory.diagnose(this.db, {
+      offerId: req.offerId,
+      holderId,
+      qty,
+      serials,
+      now,
+      gift: isGift,
+    });
     if (code === 'NOT_FOUND') throw new DomainError('NOT_FOUND', 404, 'offer not found');
     if (code === 'LIMIT_REACHED' && isGift) throw new DomainError('GIFT_NOT_ALLOWED', 409, GIFT_REFUSED);
     throw new DomainError(code, 409);
+  }
+
+  /**
+   * One transaction: holder lock, then the 'held' row (units.reservation_id is an immediate FK to it), then the
+   * find-and-reserve statement. Null when too few units were reserved; the throw rolls everything back.
+   */
+  private async tryReserve(p: {
+    buyerId: string;
+    holderId: string;
+    offerId: string;
+    qty: number;
+    serials: number[] | null;
+    now: Date;
+    /** Numbered "any available": store the serials the statement chose. */
+    recordSerials: boolean;
+  }): Promise<{ id: string; serials: number[]; expiresAt: Date } | null> {
+    try {
+      return await withTx(this.db, async (tx) => {
+        await this.inventory.lockHolder(tx, p.holderId, p.offerId);
+        const held = await this.reservations.insertHeld(tx, p);
+        if (!held) throw new ShortReserve();
+        const got = await this.inventory.reserveUnits(tx, { ...p, reservationId: held.id, reservedUntil: held.expiresAt });
+        if (got.length < p.qty) throw new ShortReserve();
+        if (p.recordSerials) await this.reservations.setSerials(tx, held.id, got);
+        return { id: held.id, serials: got, expiresAt: held.expiresAt };
+      });
+    } catch (e) {
+      if (e instanceof ShortReserve) return null;
+      throw e;
+    }
   }
 
   async get(user: AuthUser, id: string): Promise<ReservationView> {

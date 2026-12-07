@@ -29,11 +29,13 @@ Sections for webhook handling, late payment, caching, data stores, KPIs and the 
 
 **Why no oversell or double serial:** each unit is one row; `FOR UPDATE … SKIP LOCKED` lets one transaction lock it, and Postgres re-checks the `WHERE` on the newest row version after locking, so a unit a committed competitor took is excluded.
 
-**All-or-nothing:** fewer rows than requested → the transaction rolls back (units and the reservation row). A read-only `diagnose` then picks the error code (`NOT_OPEN`, `ENDED`, `PAUSED`, `LIMIT_REACHED`, `SERIAL_TAKEN`, `SOLD_OUT`, `INSUFFICIENT_STOCK`; `GIFT_NOT_ALLOWED` for gifts, with one message for "unknown recipient" and "recipient at limit" so buyers cannot probe accounts). The diagnose decides nothing.
+**All-or-nothing:** fewer rows than requested → the transaction rolls back (units and the reservation row). A read-only `diagnose` then picks the error code (`NOT_OPEN`, `ENDED`, `PAUSED`, `LIMIT_REACHED`, `SERIAL_TAKEN`, `SOLD_OUT`, `INSUFFICIENT_STOCK`; `GIFT_NOT_ALLOWED` for gifts). The diagnose decides nothing.
+
+**Gifts do not reveal accounts or purchases:** for a gift, the diagnose checks the drop and stock first and the recipient's limit last, and an unknown email goes through the same diagnose as a known recipient at limit. Both get the drop's answer (`ENDED`, `SOLD_OUT`, …) or the same `GIFT_NOT_ALLOWED` with the same message, so changing `qty` cannot count another player's units. Accepted leftovers: an unknown email skips the reserve transaction, so its refusal is a few milliseconds faster; and a gift that succeeds shows the account exists, at the cost of a real hold on stock.
 
 **Status codes:** state conflicts (`NOT_OPEN`, `ENDED`, `PAUSED`, stock, limit) are 409, because the same request may succeed at another time; only malformed input (serial outside 1..stock, duplicate serials, `qty` 0, serials on a pooled offer, gift to yourself) is 400 `VALIDATION`.
 
-**Trade-off, known false negative:** `SKIP LOCKED` skips a row locked by a transaction that later rolls back (a multi-unit request that came up short). Under contention a request can then get 409 although a unit frees up a moment later. The player retries; it never causes oversell, and it cannot affect single-unit requests, which never roll back after locking a row.
+**Trade-off, known false negative:** `SKIP LOCKED` skips a row locked by a transaction that later rolls back (a multi-unit request that came up short). Under contention a request can then get 409 although a unit frees up a moment later. The player retries; it never causes oversell. Single-unit requests never cause it (they never roll back after locking a row), but they can be its victims when a parallel multi-unit request rolls back.
 
 **Proof:** `test/integration/reserve-concurrency.test.ts`: 200 players on 50 units → exactly 50 reserved; 30 players on one serial → 1 winner; one player firing 20 requests at limit 2 → ≤ 2 units; two buyers gifting one recipient at limit 1 → 1 gift. Removing the advisory lock fails the limit and gift tests; removing `FOR UPDATE SKIP LOCKED` fails the stock and serial tests (checked by hand).
 
