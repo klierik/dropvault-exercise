@@ -154,11 +154,12 @@ describe('catalog', () => {
     });
 
     it('takes extreme years in the opens range as plain bounds, never a 500', async () => {
-      for (const q of [
+      const queries: Record<string, string>[] = [
         { opensFrom: '0000-01-01T00:00:00Z' },
         { opensTo: '9999-12-31T23:59:59.999Z' },
         { opensFrom: '0001-01-01T00:00:00Z', opensTo: '9999-12-31T23:59:59Z' },
-      ]) {
+      ];
+      for (const q of queries) {
         const res = await list(q);
         expect(res.status, JSON.stringify(q)).toBe(200);
       }
