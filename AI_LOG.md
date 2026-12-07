@@ -439,3 +439,9 @@ approved
 Native
 ```
 → Chose inline execution. Implemented test-first: contracts query schema, the shared predicate (Task 5 reserve suites unchanged and green), optional viewer in `JwtGuard`, the four catalog endpoints (19 integration tests). One planned test was itself wrong (`10_0` literally contains `0_`); Claude caught it when it failed, corrected it to `0_0`, and proved it by mutation (removing the LIKE escaping makes it fail). DECISIONS decision 3 now says the predicate lives in one place and that `sold_out` returns to `live` when holds lapse. A fresh Opus reviewer found one Important: a huge `priceMin` reached Postgres as an out-of-range int and a public route answered 500; now capped at 21,474,836.47 → 400. Claude re-graded one reviewer Minor to Important and fixed it: the serial grid marked a gift hold as `reserved_by_me` for the recipient (who would learn of the unpaid gift) instead of the buyer. Five minors deferred.
+
+### 8.4 · 19:52 UTC
+```text
+fix minor issues
+```
+→ Fixed all five deferred review minors. Test-first: a backslash in `q` is now pinned as a literal character (mutation-checked), and instants without seconds (`10:00+02:00`) are accepted. Moved the availability predicate into `inventory/`, so the only writer of units no longer imports from the catalog. `GET /offers` is now one statement: filters narrow offers first, the state filter uses EXISTS, and exact counts run only for the page rows. `total` and `items` now come from one snapshot. Measured on seed data: 18 → 4.5 ms per list, 35 → 4.8 ms with a state filter. One commit came out incomplete because `git add` failed on the old path; Claude saw it in `git status` and completed the unpushed commit.
