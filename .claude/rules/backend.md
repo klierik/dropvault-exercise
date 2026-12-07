@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 5 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`). Not in compose yet.
+Status: Task 6 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`). Not in compose yet.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
@@ -24,10 +24,13 @@ src/            main.ts, app.module.ts, health.controller.ts
   clock/clock.ts          CLOCK token, SystemClock, ControllableClock
   db/                     schema.ts, db.module.ts (POOL_MAX 30), migrate.ts, truncate.ts (truncateAll), migrations/ (generated, never hand-edit an applied one)
   auth/                   POST /auth/login|logout, GET /me; cookie dv_session (JWT HS256, 12 h, iat/exp from CLOCK);
-                          global JwtGuard + @Public(), RolesGuard + @Roles('admin'), @CurrentUser(); password.ts (bcrypt)
+                          global JwtGuard + @Public() (a public route still gets req.user from a valid cookie; a bad one stays anonymous),
+                          RolesGuard + @Roles('admin'), @CurrentUser(), @OptionalUser() (AuthUser | null); password.ts (bcrypt)
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
                           seed.ts runSeed(db, now) (truncate + insert, one transaction), guard.ts (local hosts only),
                           cli.ts (migrate + seed; built into dist-seed/ so it never deletes a running backend's dist/)
+  catalog/                state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (reused by inventory);
+                          public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository
   inventory/              reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
                           (lockHolder, reserveUnits, diagnose, stockCounts)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
@@ -38,7 +41,7 @@ test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
   helpers/                app.ts bootTestApp({ extraControllers? }), login.ts insertUser + loginAs,
-                          factories.ts createOffer(db, now, overrides?) + createPlayer(t, email?, role?) (session signed, no HTTP login)
+                          factories.ts createGame(db, name?), createOffer(db, now, overrides? incl. gameId/category/description) + createPlayer(t, email?, role?) (session signed, no HTTP login)
 ```
 
 ## Commands (from the repo root)

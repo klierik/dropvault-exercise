@@ -51,5 +51,7 @@ Sections for webhook handling, late payment, caching, data stores, KPIs and the 
 
 - TTL: `offers.reservation_ttl_seconds`, default `RESERVATION_TTL_SECONDS` = 420 (7 minutes) when the drop is created. Holds cannot be extended or renewed; there is no endpoint for it.
 - The `reservations` row (`status 'held'`, `expires_at = $now + TTL` computed in SQL from the offer) is inserted **before** the units are updated, in the same transaction, because `units.reservation_id` is an immediate foreign key to it. The units get `reserved_until = expires_at`, so both lapse at the same instant.
+- The predicate is written once, `availableUnitPredicate` in `catalog/state.sql.ts`, and used by reserve, its diagnosis, stock counts and the catalog, so no view of stock disagrees with what a reserve would take.
+- Drop state is derived the same way (`ended` > `sold_out` > `live` > `upcoming`, never stored): a `sold_out` drop shows `live` again as soon as holds lapse, before any sweeper runs. `paused` is a flag on the state, not a fifth state.
 - `GET /reservations/:id` shows `expired` for a `held` row whose `expires_at` has passed, before any sweeper runs. A lapsed hold also stops counting toward the player's limit.
 - Numbered reservations store the serials actually reserved in `requested_serials`, so the reservation still shows them after its units went to another player.
