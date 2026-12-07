@@ -22,7 +22,7 @@ How to write code here (layers, errors, validation, clock, tests): the `nestjs-b
 src/            main.ts, app.module.ts, health.controller.ts
   config/env.ts           zod-parsed env; every variable has a dev default
   clock/clock.ts          CLOCK token, SystemClock, ControllableClock
-  db/                     schema.ts, db.module.ts, migrate.ts, truncate.ts (truncateAll), migrations/ (generated, never hand-edit an applied one)
+  db/                     schema.ts, db.module.ts (POOL_MAX 30), migrate.ts, truncate.ts (truncateAll), migrations/ (generated, never hand-edit an applied one)
   auth/                   POST /auth/login|logout, GET /me; cookie dv_session (JWT HS256, 12 h, iat/exp from CLOCK);
                           global JwtGuard + @Public(), RolesGuard + @Roles('admin'), @CurrentUser(); password.ts (bcrypt)
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
@@ -32,7 +32,8 @@ src/            main.ts, app.module.ts, health.controller.ts
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
-  helpers/                app.ts bootTestApp({ extraControllers? }), login.ts insertUser + loginAs
+  helpers/                app.ts bootTestApp({ extraControllers? }), login.ts insertUser + loginAs,
+                          factories.ts createOffer(db, now, overrides?) + createPlayer(t, email?, role?) (session signed, no HTTP login)
 ```
 
 ## Commands (from the repo root)

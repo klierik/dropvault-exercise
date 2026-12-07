@@ -7,6 +7,9 @@ import * as schema from './schema.js';
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+/** Connections per pool: room for parallel reserve transactions (each holds one for its whole length). */
+export const POOL_MAX = 30;
+
 export const PG_POOL = Symbol('PG_POOL');
 export const DB = Symbol('DB');
 
@@ -22,7 +25,7 @@ export function withTx<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
 @Global()
 @Module({
   providers: [
-    { provide: PG_POOL, useFactory: () => new pg.Pool({ connectionString: env.DATABASE_URL }) },
+    { provide: PG_POOL, useFactory: () => new pg.Pool({ connectionString: env.DATABASE_URL, max: POOL_MAX }) },
     { provide: DB, inject: [PG_POOL], useFactory: createDb },
   ],
   exports: [DB],

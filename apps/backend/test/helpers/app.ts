@@ -5,7 +5,7 @@ import pg from 'pg';
 import { AppModule } from '../../src/app.module.js';
 import { CLOCK, ControllableClock } from '../../src/clock/clock.js';
 import { env } from '../../src/config/env.js';
-import { createDb, type Db, PG_POOL } from '../../src/db/db.module.js';
+import { createDb, type Db, PG_POOL, POOL_MAX } from '../../src/db/db.module.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { truncateAll } from '../../src/db/truncate.js';
 
@@ -25,7 +25,7 @@ export interface BootOptions {
 
 /** Nest app on the test database with a ControllableClock; every call starts from empty tables. */
 export async function bootTestApp(opts: BootOptions = {}): Promise<TestApp> {
-  const pool = new pg.Pool({ connectionString: env.DATABASE_URL_TEST });
+  const pool = new pg.Pool({ connectionString: env.DATABASE_URL_TEST, max: POOL_MAX });
   try {
     const db = createDb(pool);
     migrated ??= runMigrations(db);
