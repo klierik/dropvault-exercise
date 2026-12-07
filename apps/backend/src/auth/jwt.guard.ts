@@ -7,7 +7,11 @@ import type { AuthedRequest } from './current-user.decorator.js';
 import { IS_PUBLIC } from './roles.decorator.js';
 import { SESSION_COOKIE, verifySession } from './token.js';
 
-/** Global: every route needs a valid session cookie unless marked @Public(). */
+/**
+ * Global: every route needs a valid session cookie unless marked @Public().
+ * Trusts the token's claims (no DB read): a demoted or deleted user keeps the old role
+ * until exp (SESSION_TTL_SECONDS). Trade-off recorded in DECISIONS.md security.
+ */
 @Injectable()
 export class JwtGuard implements CanActivate {
   constructor(

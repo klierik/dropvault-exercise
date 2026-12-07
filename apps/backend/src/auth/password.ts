@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 
-/** bcrypt hash. Cost 10 for real accounts; the seed passes 4 for the 600 load-test players. */
+/** bcrypt hash. Default cost 10; only test helpers pass a lower cost (the seed hashes the shared demo password once at 10). */
 export function hashPassword(plain: string, cost = 10): Promise<string> {
   return bcrypt.hash(plain, cost);
 }

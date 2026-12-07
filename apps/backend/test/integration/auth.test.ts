@@ -97,6 +97,17 @@ describe('auth', () => {
     t.clock.advance((43_200 + 1) * 1000);
     const res = await http().get('/me').set('cookie', cookie);
     expect(res.status).toBe(401);
+    expect(res.body).toEqual(unauthenticated);
+  });
+
+  it('real token with a payload edited to role admin → 401', async () => {
+    const cookie = await loginAs(t.app, 'player1@dropvault.test');
+    const [header, payload, signature] = cookie.slice('dv_session='.length).split('.');
+    const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString()) as Record<string, unknown>;
+    const forged = Buffer.from(JSON.stringify({ ...claims, role: 'admin' })).toString('base64url');
+    const res = await http().get('/admin/offers').set('cookie', `dv_session=${header}.${forged}.${signature}`);
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual(unauthenticated);
   });
 
   it('player on GET /admin/offers → 403 FORBIDDEN; admin → 200', async () => {
