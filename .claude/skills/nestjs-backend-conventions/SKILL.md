@@ -1,6 +1,6 @@
 ---
 name: nestjs-backend-conventions
-description: Use when writing, structuring, testing or reviewing server code in DropVault — apps/backend (NestJS 11, Drizzle, PostgreSQL 16), packages/contracts (zod schemas) or apps/payment-mock (Fastify); adding an endpoint, controller, service, repository, module, migration, env var, error code or integration test; deciding where a file goes. Symptoms include "add an endpoint", "admin endpoint", "new module", "nest g", "validate the body", "BadRequestException", "ConfigService", "process.env", "Date.now", "new Date()", "SQL now()", "Drizzle query", "migration", "jest", "mock the repository", "integration test", "bootTestApp", "error code", "webhook".
+description: Use when writing, structuring, testing or reviewing server code in DropVault — apps/backend (NestJS 12 ESM, SWC, Drizzle, PostgreSQL 16), packages/contracts (zod schemas) or apps/payment-mock (Fastify); adding an endpoint, controller, service, repository, module, migration, env var, error code or integration test; deciding where a file goes. Symptoms include "add an endpoint", "admin endpoint", "new module", "nest g", "validate the body", "BadRequestException", "ConfigService", "process.env", "Date.now", "new Date()", "SQL now()", "Drizzle query", "migration", "jest", "mock the repository", "integration test", "bootTestApp", "error code", "webhook".
 ---
 
 # NestJS backend conventions (DropVault)
@@ -18,16 +18,18 @@ packages/contracts/src/         zod schemas + TS types shared by backend, fronte
   <area>.ts                     catalog, reservations, orders, admin, webhook, errors (ErrorCode), enums
   server/signature.ts           node-only (entry "@dropvault/contracts/server"): signWebhook, verifyWebhookSignature
 apps/backend/src/
-  main.ts, app.module.ts        bootstrap: rawBody: true, global JwtGuard, ErrorFilter, X-Server-Now interceptor
+  main.ts, app.module.ts        bootstrap: rawBody: true, migrations, global JwtGuard, ErrorFilter (APP_FILTER), ServerNowMiddleware
   config/env.ts                 THE env: zod-parsed once at boot, exported as `env`
   clock/clock.ts                CLOCK token, Clock, SystemClock, ControllableClock
   db/schema.ts, migrations/     Drizzle schema; generated migrations (never hand-edit an applied one)
-  common/                       DomainError + ErrorFilter, ids.ts (receipt ids, gift tokens), zod pipe
+  common/                       DomainError, ErrorFilter, ServerNowMiddleware, ids.ts (receipt ids, gift tokens), zod pipe
   auth/                         login, JwtGuard (global) + @Public(), RolesGuard + @Roles('admin'), @CurrentUser()
   inventory/                    reserve.sql.ts + inventory.repository.ts: the ONLY code that writes `units`
   <domain>/                     catalog, reservations, payments, orders, admin, sweeper, test-api, seed
 apps/backend/test/
   helpers/app.ts                bootTestApp(): Nest app + ControllableClock + truncated test DB
+  helpers/global-setup.ts       creates dropvault_test if missing
+  unit/<topic>.test.ts          pure functions (env, clock, ids); no DB
   helpers/factories.ts          createOffer, createPlayer (with session cookie)
   integration/<topic>.test.ts   Vitest + supertest against real Postgres
   proof/*.proof.test.ts         the four proof tests, HTTP against the running stack
@@ -37,6 +39,12 @@ apps/payment-mock/src/          Fastify, in-memory store; signs with contracts/s
 A new endpoint goes into the **domain module that owns the table it writes**: offer settings → `admin/`, anything touching `units` → through `inventory/`. Tables are `users, games, offers, units, reservations, orders, payments, webhook_events, gift_claims`. A "drop" in the UI is an `offers` row; there is no `drops` table. Column names to use, not guess: `offers.opens_at, ends_at, paused_at, per_player_limit, reservation_ttl_seconds, stock_type, stock_total`; `units.status ('free'|'reserved'|'sold'), holder_id, reservation_id, reserved_until, order_id`. Check `db/schema.ts` for the rest.
 
 Business rules (what happens to held units, late payments, gifts, paused or ended drops) live in `DECISIONS.md`; until it covers a topic, in the design spec `.claude/specs/*-design.md`. Read the relevant section before changing offer timing, reservation, payment or gift behaviour; do not infer the rule from the endpoint you are writing.
+
+## Module system (NestJS 12 is ESM-only)
+
+- `apps/backend` is `"type": "module"` with `NodeNext` resolution: relative imports end in `.js` (`import { env } from '../config/env.js'`), even in tests.
+- Nest DI needs decorator metadata, which esbuild/oxc do not emit: `nest build` uses the SWC builder and Vitest uses `unplugin-swc`. Never switch either to the default transformer. Inject tokens with `@Inject(TOKEN)`.
+- `@dropvault/contracts` resolves to TS source in tests and tooling (`source` condition) and to `dist` in Node: run `pnpm -r build` before `node dist/main.js`.
 
 ## Layers
 
@@ -71,13 +79,13 @@ A complete admin endpoint (contracts schema, controller with `@Roles` and `ZodPi
 - Move time with `clock.advance(ms)`, never with `sleep`.
 - Every endpoint gets: the happy path, the 0-rows/conflict path with its `ErrorCode`, a 400 for invalid body, and for `admin/*` a player cookie → 403.
 - Anything about concurrency: fire the requests in parallel with `Promise.all` and assert the final DB counts.
-- Commands: `pnpm --filter backend test`, one file `pnpm --filter backend test -- <name>`.
+- Commands: `pnpm --filter backend test`, one file `pnpm --filter backend test <name>` (no `--`: with it pnpm passes the filter through and Vitest runs everything).
 
 ## Same commit
 
 - New env var → `apps/backend/.env.example` + compose default.
 - Behaviour a decision describes (limit, TTL, expiry, webhook, late payment, kill switch) → DECISIONS.md (see `maintaining-docs`).
-- Schema change → edit `db/schema.ts`, generate the migration with drizzle-kit (the backend `package.json` script), commit both.
+- Schema change → edit `db/schema.ts`, `pnpm --filter backend db:generate <name>`, commit both. Name every constraint you will assert on.
 
 ## Red flags: stop
 

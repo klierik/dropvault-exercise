@@ -12,5 +12,6 @@ export default defineProject({
     exclude: ['test/proof/**', '**/node_modules/**'],
     // Integration tests share one database; run files one at a time.
     fileParallelism: false,
+    globalSetup: ['test/helpers/global-setup.ts'],
   },
 });

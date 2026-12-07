@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "nest build",
-    "dev": "NODE_OPTIONS=--env-file-if-exists=.env nest start --watch",
+    "dev": "nest start --watch --exec \"node --env-file-if-exists=.env\"",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "NODE_OPTIONS=--conditions=source drizzle-kit generate --name"
   },
   "dependencies": {
     "@dropvault/contracts": "workspace:*",

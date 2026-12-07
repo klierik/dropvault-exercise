@@ -6,6 +6,12 @@
     "builder": "swc",
     "typeCheck": false,
     "deleteOutDir": true,
-    "assets": [{ "include": "db/migrations/**/*", "watchAssets": true }]
+    "assets": [
+      {
+        "include": "db/migrations/**/*",
+        "watchAssets": true
+      }
+    ],
+    "tsConfigPath": "tsconfig.build.json"
   }
 }
