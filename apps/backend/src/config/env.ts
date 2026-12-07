@@ -17,6 +17,11 @@ const EnvSchema = z.object({
   RESERVATION_TTL_SECONDS: z.coerce.number().int().positive().default(420),
   GIFT_CLAIM_TTL_HOURS: z.coerce.number().int().positive().default(72),
   SWEEP_INTERVAL_MS: z.coerce.number().int().positive().default(15_000),
+  // `pnpm seed` wipes DATABASE_URL; it refuses a non-local host unless this is 'true'.
+  SEED_ALLOW_REMOTE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

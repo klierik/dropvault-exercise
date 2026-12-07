@@ -2,9 +2,18 @@ import pg from 'pg';
 import { env } from '../config/env.js';
 import { createDb } from '../db/db.module.js';
 import { runMigrations } from '../db/migrate.js';
+import { seedTarget } from './guard.js';
 import { runSeed } from './seed.js';
 
-// `pnpm --filter backend seed`: migrate, then wipe and reseed DATABASE_URL.
+// `pnpm --filter backend seed`: migrate, then wipe and reseed DATABASE_URL (local hosts only, see guard.ts).
+let target: string;
+try {
+  target = seedTarget(env.DATABASE_URL, env.SEED_ALLOW_REMOTE);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+console.log(`Seeding ${target} (all existing data is wiped)`);
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
 try {
   const db = createDb(pool);

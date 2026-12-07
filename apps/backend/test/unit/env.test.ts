@@ -11,6 +11,13 @@ describe('parseEnv', () => {
     expect(env.SWEEP_INTERVAL_MS).toBe(15_000);
     expect(env.PORT).toBe(3000);
     expect(env.CLOCK_MODE).toBe('system');
+    expect(env.SEED_ALLOW_REMOTE).toBe(false);
+  });
+
+  it('parses SEED_ALLOW_REMOTE as a strict boolean', () => {
+    expect(parseEnv({ ...base, SEED_ALLOW_REMOTE: 'true' }).SEED_ALLOW_REMOTE).toBe(true);
+    expect(parseEnv({ ...base, SEED_ALLOW_REMOTE: 'false' }).SEED_ALLOW_REMOTE).toBe(false);
+    expect(() => parseEnv({ ...base, SEED_ALLOW_REMOTE: 'yes' })).toThrow(/SEED_ALLOW_REMOTE/);
   });
 
   it('rejects an unknown CLOCK_MODE, naming the variable', () => {
