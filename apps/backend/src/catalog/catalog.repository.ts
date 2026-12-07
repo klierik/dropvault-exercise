@@ -82,15 +82,20 @@ export class CatalogRepository {
     return r ? { ...summary(r), description: r.description, reservationTtlSeconds: r.reservation_ttl_seconds } : null;
   }
 
-  /** Serial grid. A lapsed hold is free; `reserved_by_me` only when the viewer is the holder (never for anonymous). */
+  /**
+   * Serial grid. A lapsed hold is free. `reserved_by_me` means the viewer made the reservation (its buyer): for a
+   * gift that is the buyer, who will pay for it, not the recipient, who must not learn of the gift before it is paid.
+   * Anonymous viewers never see `reserved_by_me`.
+   */
   async units(db: Db, offerId: string, viewerId: string | null, now: Date): Promise<UnitCell[]> {
     const { rows } = await db.execute<{ serial: number; state: UnitCell['state'] }>(sql`
-      select serial, case
-          when status = 'sold' then 'sold'
-          when ${availableUnitPredicate(now)} then 'free'
-          when holder_id = ${viewerId}::uuid then 'reserved_by_me'
+      select u.serial, case
+          when u.status = 'sold' then 'sold'
+          when ${availableUnitPredicate(now, 'u')} then 'free'
+          when r.buyer_id = ${viewerId}::uuid then 'reserved_by_me'
           else 'reserved_by_others' end as state
-      from units where offer_id = ${offerId} order by serial`);
+      from units u left join reservations r on r.id = u.reservation_id
+      where u.offer_id = ${offerId} order by u.serial`);
     return rows;
   }
 
