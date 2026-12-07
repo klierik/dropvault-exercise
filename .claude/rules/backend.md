@@ -41,7 +41,7 @@ pnpm --filter backend dev                  backend on :3000, watch mode (migrate
 pnpm --filter backend test                 backend tests (needs Postgres up; creates dropvault_test if missing)
 pnpm --filter backend test clock           tests whose path matches "clock"
 pnpm --filter backend db:generate <name>   generate a migration from db/schema.ts
-pnpm --filter backend seed                 build, migrate, then WIPE and reseed DATABASE_URL (~4 s, ~261k unit rows)
+pnpm --filter backend seed                 build contracts + backend, migrate, then WIPE and reseed DATABASE_URL (~4 s, ~261k unit rows)
 docker compose up -d postgres              start Postgres (healthcheck: pg_isready)
 ```
 
