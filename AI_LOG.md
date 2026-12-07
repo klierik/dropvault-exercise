@@ -1,0 +1,161 @@
+# AI_LOG
+
+The main prompts given to Claude (Claude Code), word for word and in order. Prompts are copied from the local capture written by the `UserPromptSubmit` hook (`.claude/hooks/capture-prompt.mjs`); redactions are marked `[redacted: …]`, never silent. The `→` line under each prompt is an English note on what it produced.
+
+## Session 1 — 2026-12-07 · Repository setup, brief analysis, design and plan
+
+### 1.1 · 13:16 UTC
+```text
+1) Створи новий приватний репозиторій "dropvault-exercise`
+2) Створи нову гілку від "main" -> "develop"
+3) працюй тільки в гілці develop
+```
+→ Private GitHub repo `dropvault-exercise` created with an initial commit on `main` (CLAUDE.md, prompt-capture hook, AI-log skill); `develop` branched from `main`; all further work goes to `develop`.
+
+### 1.2 · 13:17 UTC
+```text
+так, переключи default на develop
+```
+→ GitHub default branch switched to `develop`.
+
+### 1.3 · 14:06 UTC
+```text
+/brainstorming 
+
+Вивчи детально технічне завдання:
+[redacted: personal path]
+
+В результаті дай розгорнутий звіт по критеріям:
+- технілогічний стек: frontend, backend, mock payment provired, shared packages. Попередньо: Vite SPA + NestJS + PostgreSQL/Drizzle ORM + pnpm
+- Виведи весь список веб-сторінок проекту
+- Виведи ролі користувачів
+- Вивчи деталі каталогу
+- Вивчи статуси дропів
+- Вивчи вимоги безпеки
+- Вивчи вимоги до UI компонентів та склади список потрібних компонентів
+- Вивчи тестове навантаження
+- Вивчи вимоги до вебхуків
+- Вивчи: моделі інвентарів, конкурентність для резервації, стан резерву та як працює протухання, запізніла оплата, кешування, сховище даних
+- знайди інші важливі критерії, які я забув вказати
+```
+→ Brainstorming over the brief: report on stack, pages, roles, catalog, drop states, security, UI components, load test, webhooks and the seven decisions, plus open questions.
+
+## Session 2 — 2026-12-07 · Project skills
+
+### 2.1 · 15:42 UTC
+```text
+/superpowers:writing-skills 
+
+Додай в поточний проект SKILL maitenance-docs
+ПРИКЛАД: [redacted: other project]/.claude/skills/maintaining-docs
+
+Додай в поточний проект skill: create-pr-and-commit
+ПРИКЛАД: [redacted: other project]/.claude/skills/create-pr-and-commit
+
+Адаптуй skill під поточний проект, приклад використай лише як reference
+```
+→ Added project skills `maintaining-docs` (doc set, change → doc map, `check-docs.sh`) and `create-pr-and-commit` (develop-only commits, PR develop → main, never squash), each tested with subagents without and with the skill.
+
+## Session 1 (continued) — 2026-12-07 · Repository setup, brief analysis, design and plan
+
+### 1.4 · 15:50 UTC
+```text
+PostgresOnly
+
+питання:
+Чому Maintane замість shadcn?
+
+зміни:
+використай шляхи
+apps/frontend
+apps/backend
+
+Які відкриті питання залишились ?
+```
+→ Fixed data store to PostgreSQL only, app paths to `apps/frontend` and `apps/backend`; explained Mantine vs shadcn/ui; listed open questions.
+
+### 1.5 · 15:59 UTC
+```text
+1) Mantine
+2) Пізня оплата — якщо є доступний для купівлі drop — провести оплату, якщо drop's відсутні — повернення коштів
+3) «Не більше 2 drops в одні руки» — перевір правила ТЗ. Якщо не більше 2-х в одні руки, тоді для claim треба авторизація та перевірка на кількість вже придбаних drops. Якщо користувач вже купив 2x дропи аналогічні подарунковому, то він не зараховується
+4) залишити на потім
+5) поясни свої пропозиції
+
+Додатково: в момент резервації товару виконуй FIND та SELECT в одному запиті до бази, якщо drop буде доступний в момент запиту, він резервується одним SQL запитом
+```
+→ Decided Mantine, late payment = re-acquire if stock is available else refund, single-statement find-and-reserve; per-player limit for gifts counted on the recipient.
+
+### 1.6 · 16:06 UTC
+```text
+3) для подарунку треба ввести email
+перед покупкою перевірити, чи отримувач вже купив X дропів аналогічних подарунковому
+якщо X меньше дозволеного — провести оплату
+
+5)  Власна функція back office: пауза / kill switch для live-дропу —— підходить
+```
+→ Gift target by email with the recipient's limit checked before payment; pause / kill switch accepted as the own back-office feature.
+
+### 1.7 · 16:09 UTC
+```text
+1) так
+2) ні, вибери інший варіант — "пауза / kill switch для live-дропу"
+
+пиши дизайн-документ
+```
+→ Own KPI direction set to the kill switch; design document written (`.claude/specs/`, local planning artefact).
+
+### 1.8 · 16:18 UTC
+```text
+Q1. якщо сток є, видаємо; якщо немає, повертаємо гроші. А також перевіряємо, чи не закінчився час у drop
+Q2. подарунок з'являється в My purchases отримувача одразу після оплати
+```
+→ Answered builder-check questions: late `succeeded` after `failed` sells if stock is left and the drop has not ended, else refunds; a gift appears in the recipient's My purchases on payment.
+
+### 1.9 · 16:20 UTC
+```text
+так, затверджую, пиши план
+```
+→ Design approved; implementation plan written (`.claude/plans/`, local planning artefact).
+
+### 1.10 · 16:27 UTC
+```text
+Створи окремі задачі для кожного кроку в github issues, з детальним описом або посиланням на Plan
+```
+→ One GitHub issue created per plan task, each linking to the plan.
+
+## Session 2 (continued) — 2026-12-07 · Project skills
+
+### 2.2 · 16:32 UTC
+```text
+/superpowers:writing-skills 
+
+Додай у проект skill:
+Приклад: [redacted: other project]/.claude/skills/nestjs-api-conventions
+Приклад: [redacted: other project]/.claude/skills/nextjs-frontend-conventions
+
+Адаптуй skill під поточний проект, приклад використай лише як reference
+```
+→ Added `nestjs-backend-conventions` and `react-frontend-conventions` skills for the chosen stack, tested with subagents without and with the skill, then refined.
+
+### 2.3 · 16:38 UTC
+```text
+перенеси приклади коду в REFERENCE.md для кожного SKILL
+```
+→ Moved the code examples of the backend, frontend and commit/PR skills into a `REFERENCE.md` next to each `SKILL.md`.
+
+## Session 3 — 2026-12-07 · Issue #19
+
+### 3.1 · 16:41 UTC
+```text
+/brainstorming https://github.com/klierik/dropvault-exercise/issues/19
+```
+→ Brainstorming on GitHub issue #19 (parallel session).
+
+## Session 2 (continued) — 2026-12-07 · Project skills
+
+### 2.4 · 16:45 UTC
+```text
+виконай з поточними змінами initial commit та перезапиши (force) попередні комміти в репо
+```
+→ All work so far squashed into one initial commit, force-pushed to `develop` and `main`; this log rebuilt from the capture before the commit.

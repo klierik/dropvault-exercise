@@ -1,0 +1,10 @@
+# Local verbatim prompt capture (may hold private pastes); curated into AI_LOG.md
+.claude/ai-log/
+# Claude Code local settings and plugin state
+.claude/settings.local.json
+.omc/
+# Local design specs and plans (planning artefacts, not deliverables)
+.claude/specs/
+.claude/plans/
+# Editor local history (VS Code Local History)
+.history/
