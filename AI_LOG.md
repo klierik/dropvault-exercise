@@ -181,3 +181,32 @@ source: reconstructed (missing from the capture; copied from the session transcr
 Native
 ```
 → Inline execution: pnpm workspace, `@dropvault/contracts` enums and error codes (TDD), ESLint, Postgres 16 in compose; TypeScript pinned to 6.0 for typescript-eslint; final review by a fresh subagent led to a configurable Postgres host port.
+
+## Session 4 — 2026-12-07 · Issue #2: backend skeleton
+
+### 4.1 · 17:04 UTC
+```text
+/brainstorming https://github.com/klierik/dropvault-exercise/issues/2
+```
+→ Brainstorming on issue #2. Claude found that NestJS 12 (ESM-only) is the latest stable while the skill said 11, that Nest DI needs SWC for decorator metadata, and that Node cannot run the contracts TS source; it asked which Nest version to use.
+
+### 4.2 · 17:11 UTC
+```text
+1) NestJS - 12
+2) ok
+3) додай dist
+4) ok
+```
+→ Chose NestJS 12, SWC, a `dist` build for contracts and a global setup that creates the test database; Claude wrote the short design with its own calls (export conditions, NodeNext, X-Server-Now via middleware).
+
+### 4.3 · 17:15 UTC
+```text
+так, погоджую
+```
+→ Design approved; Claude wrote a three-task plan (contracts dist, backend env/clock/ids, schema/app/tests) and added an `INTERNAL` error code for 500s.
+
+### 4.4 · 17:17 UTC
+```text
+native
+```
+→ Inline execution of the plan with TDD: contracts `dist`, NestJS 12 backend, Drizzle schema and migration, error filter, `X-Server-Now`, `/health`, `bootTestApp`. A fresh reviewer subagent found that 5xx errors were reported as `VALIDATION` with their message; fixed test-first.
