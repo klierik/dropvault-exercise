@@ -10,7 +10,7 @@ This is a time-boxed (4–6 h) take-home test for a Team Lead role. The reviewer
 
 ## Status
 
-Tasks 1–3 of 18 done (plan: local `.claude/plans/`): pnpm workspace, shared contracts, Postgres in compose, backend skeleton, cookie-JWT auth with server-side roles. `apps/payment-mock` and `apps/frontend` are not created yet.
+Tasks 1–4 of 18 done (plan: local `.claude/plans/`): pnpm workspace, shared contracts, Postgres in compose, backend skeleton, cookie-JWT auth with server-side roles, idempotent demo seed (`pnpm --filter backend seed`; logins `admin@dropvault.test`, `player1..5@dropvault.test`, `load-001..600@dropvault.test`, password `dropvault`). `apps/payment-mock` and `apps/frontend` are not created yet.
 
 ## Repository map
 

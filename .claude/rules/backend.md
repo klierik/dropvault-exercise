@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 3 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles. Not in compose yet; seed arrives with Task 4.
+Status: Task 4 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed. Not in compose yet.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
@@ -22,9 +22,11 @@ How to write code here (layers, errors, validation, clock, tests): the `nestjs-b
 src/            main.ts, app.module.ts, health.controller.ts
   config/env.ts           zod-parsed env; every variable has a dev default
   clock/clock.ts          CLOCK token, SystemClock, ControllableClock
-  db/                     schema.ts, db.module.ts, migrate.ts, migrations/ (generated, never hand-edit an applied one)
+  db/                     schema.ts, db.module.ts, migrate.ts, truncate.ts (truncateAll), migrations/ (generated, never hand-edit an applied one)
   auth/                   POST /auth/login|logout, GET /me; cookie dv_session (JWT HS256, 12 h, iat/exp from CLOCK);
                           global JwtGuard + @Public(), RolesGuard + @Roles('admin'), @CurrentUser(); password.ts (bcrypt)
+  seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
+                          seed.ts runSeed(db, now) (truncate + insert, one transaction), cli.ts (migrate + seed)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION)
 test/
   unit/                   no DB
@@ -39,6 +41,7 @@ pnpm --filter backend dev                  backend on :3000, watch mode (migrate
 pnpm --filter backend test                 backend tests (needs Postgres up; creates dropvault_test if missing)
 pnpm --filter backend test clock           tests whose path matches "clock"
 pnpm --filter backend db:generate <name>   generate a migration from db/schema.ts
+pnpm --filter backend seed                 build, migrate, then WIPE and reseed DATABASE_URL (~4 s, ~261k unit rows)
 docker compose up -d postgres              start Postgres (healthcheck: pg_isready)
 ```
 

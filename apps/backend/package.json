@@ -7,6 +7,7 @@
     "build": "nest build",
     "dev": "nest start --watch --exec \"node --env-file-if-exists=.env\"",
     "start": "node --env-file-if-exists=.env dist/main.js",
+    "seed": "nest build && node --env-file-if-exists=.env dist/seed/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "NODE_OPTIONS=--conditions=source drizzle-kit generate --name"

@@ -1,15 +1,13 @@
 import 'reflect-metadata';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { getTableName, sql } from 'drizzle-orm';
-import { PgTable } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { AppModule } from '../../src/app.module.js';
 import { CLOCK, ControllableClock } from '../../src/clock/clock.js';
 import { env } from '../../src/config/env.js';
 import { createDb, type Db, PG_POOL } from '../../src/db/db.module.js';
 import { runMigrations } from '../../src/db/migrate.js';
-import * as schema from '../../src/db/schema.js';
+import { truncateAll } from '../../src/db/truncate.js';
 
 export interface TestApp {
   app: INestApplication;
@@ -17,10 +15,6 @@ export interface TestApp {
   db: Db;
   close(): Promise<void>;
 }
-
-const tableNames = (Object.values(schema) as unknown[])
-  .filter((v): v is PgTable => v instanceof PgTable)
-  .map((t) => `"${getTableName(t)}"`);
 
 let migrated: Promise<void> | undefined;
 
@@ -36,7 +30,7 @@ export async function bootTestApp(opts: BootOptions = {}): Promise<TestApp> {
     const db = createDb(pool);
     migrated ??= runMigrations(db);
     await migrated;
-    await db.execute(sql.raw(`truncate ${tableNames.join(', ')} restart identity cascade`));
+    await truncateAll(db);
 
     const clock = new ControllableClock();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: opts.extraControllers ?? [] })
