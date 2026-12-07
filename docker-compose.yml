@@ -16,5 +16,20 @@ services:
       timeout: 3s
       retries: 30
 
+  # Webhooks go to the webhookUrl the backend sends with each payment. Until the backend joins compose (Task 12),
+  # a backend on the host gives a localhost URL the container cannot reach: run the mock with
+  # `pnpm --filter payment-mock dev` instead when testing webhooks end to end.
+  payment-mock:
+    build:
+      context: .
+      dockerfile: apps/payment-mock/Dockerfile
+    environment:
+      PUBLIC_URL: ${PAYMENT_MOCK_PUBLIC_URL:-http://localhost:4000}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-only-change-me}
+      PAYMENT_MOCK_API_KEY: ${PAYMENT_MOCK_API_KEY:-dev-only-change-me}
+      SLOW_DELAY_MS: ${SLOW_DELAY_MS:-30000}
+    ports:
+      - "${PAYMENT_MOCK_PORT:-4000}:4000"
+
 volumes:
   pgdata:

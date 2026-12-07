@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/dist-seed
+**/coverage
+.git
+.claude
+.omc
+.superpowers
+.history
+**/.env
+**/.env.*
+!**/.env.example

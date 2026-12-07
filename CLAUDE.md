@@ -10,7 +10,7 @@ This is a time-boxed (4–6 h) take-home test for a Team Lead role. The reviewer
 
 ## Status
 
-Tasks 1–7 of 18 done (plan: local `.claude/plans/`): pnpm workspace, shared contracts, Postgres in compose, backend skeleton, cookie-JWT auth with server-side roles, idempotent demo seed (`pnpm --filter backend seed`; logins `admin@dropvault.test`, `player1..5@dropvault.test`, `load-001..600@dropvault.test`, password `dropvault`), inventory core: `POST /reservations` (atomic find-and-reserve, per-holder limit, gifts) and `GET /reservations/:id`; public catalog: `GET /games`, `GET /offers` (filters, paging, derived drop state), `GET /offers/:id`, `GET /offers/:id/units` (per-viewer serial grid); admin back office API: `POST/GET /admin/offers`, `PATCH /admin/offers/:id` (limit, TTL), `POST /admin/offers/:id/pause|resume` (kill switch), `GET /admin/offers/:id/stock`; `DECISIONS.md` started (decisions 1–3, kill switch, time-to-halt KPI). `apps/payment-mock` and `apps/frontend` are not created yet.
+Tasks 1–8 of 18 done (plan: local `.claude/plans/`): pnpm workspace, shared contracts, Postgres in compose, backend skeleton, cookie-JWT auth with server-side roles, idempotent demo seed (`pnpm --filter backend seed`; logins `admin@dropvault.test`, `player1..5@dropvault.test`, `load-001..600@dropvault.test`, password `dropvault`), inventory core: `POST /reservations` (atomic find-and-reserve, per-holder limit, gifts) and `GET /reservations/:id`; public catalog: `GET /games`, `GET /offers` (filters, paging, derived drop state), `GET /offers/:id`, `GET /offers/:id/units` (per-viewer serial grid); admin back office API: `POST/GET /admin/offers`, `PATCH /admin/offers/:id` (limit, TTL), `POST /admin/offers/:id/pause|resume` (kill switch), `GET /admin/offers/:id/stock`; `DECISIONS.md` started (decisions 1–3, kill switch, time-to-halt KPI); `apps/payment-mock` (pay page, HMAC-signed webhooks with retries, delivery control for duplicates/late/out-of-order events, idempotent refunds) with signing helpers in `@dropvault/contracts/server`. `apps/frontend` is not created yet; the backend does not call the mock yet (Task 9).
 
 ## Repository map
 
@@ -22,7 +22,7 @@ Per-workspace facts (stack, layout, commands, env) live in path-scoped rules und
 | `packages/contracts` | `.claude/rules/contracts.md` | `nestjs-backend-conventions` |
 | `apps/payment-mock` | `.claude/rules/payment-mock.md` | `nestjs-backend-conventions` |
 | `apps/frontend` | `.claude/rules/frontend.md` | `react-frontend-conventions` |
-| `docker-compose.yml` | Postgres only for now (db/user/password default `dropvault`, host port `${POSTGRES_PORT:-5432}`) | |
+| `docker-compose.yml` | `postgres` (db/user/password default `dropvault`, host port `${POSTGRES_PORT:-5432}`) and `payment-mock` (host port `${PAYMENT_MOCK_PORT:-4000}`; backend and frontend join in Task 12) | |
 
 ## Toolchain (whole repo)
 

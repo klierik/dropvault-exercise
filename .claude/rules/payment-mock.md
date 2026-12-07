@@ -48,3 +48,7 @@ pnpm --filter payment-mock build        tsc → dist (build contracts first: pnp
 pnpm --filter payment-mock start        node dist/main.js
 pnpm vitest run apps/payment-mock       tests
 ```
+
+## Docker
+
+`docker compose up -d payment-mock` builds `apps/payment-mock/Dockerfile` (context: repo root, `.dockerignore` at the root). Compose passes `PUBLIC_URL` (`PAYMENT_MOCK_PUBLIC_URL`), `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`, `SLOW_DELAY_MS` with the dev defaults. Until the backend joins compose (Task 12), a mock in a container cannot deliver to a backend on the host's `localhost`: use `pnpm --filter payment-mock dev` for end-to-end webhook runs.
