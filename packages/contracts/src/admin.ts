@@ -4,6 +4,13 @@ import { instant } from './instant.js';
 
 /** price_cents and the counts are Postgres int4. */
 const INT4_MAX = 2_147_483_647;
+/** Postgres text cannot hold NUL; refusing it here keeps it a 400, not a 500 from the insert. */
+const text = (max: number) => z.string().max(max).refine((s) => !s.includes('\0'), 'must not contain NUL');
+/**
+ * A drop window within years 2000..2999. Without a range, a year-0 or 9999 instant would be stored and then not
+ * round-trip through a JS Date, breaking every list that includes the offer.
+ */
+const dropInstant = instant.refine((d) => d.getUTCFullYear() >= 2000 && d.getUTCFullYear() <= 2999, 'year out of range');
 const perPlayerLimit = z.int().min(1).max(10_000);
 const reservationTtlSeconds = z.int().min(60).max(3600);
 
@@ -11,14 +18,14 @@ const reservationTtlSeconds = z.int().min(60).max(3600);
 export const CreateOfferRequest = z
   .strictObject({
     gameId: z.uuid(),
-    title: z.string().trim().min(1).max(120),
-    description: z.string().max(2000).default(''),
+    title: text(120).trim().min(1),
+    description: text(2000).default(''),
     category: z.enum(CATEGORIES),
     priceCents: z.int().min(1).max(INT4_MAX),
     stockType: z.enum(STOCK_TYPES),
     stockTotal: z.int().min(1).max(10_000),
-    opensAt: instant,
-    endsAt: instant,
+    opensAt: dropInstant,
+    endsAt: dropInstant,
     perPlayerLimit,
     /** Omitted → the server's RESERVATION_TTL_SECONDS. */
     reservationTtlSeconds: reservationTtlSeconds.optional(),

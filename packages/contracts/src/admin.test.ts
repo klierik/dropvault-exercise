@@ -47,6 +47,10 @@ describe('CreateOfferRequest', () => {
     ['reservationTtlSeconds', 3601],
     ['perPlayerLimit', 0],
     ['title', '   '],
+    ['title', 'a\u0000b'],
+    ['description', 'a\u0000b'],
+    ['opensAt', '0000-01-01T00:00:00Z'],
+    ['endsAt', '9999-12-31T23:59:59.999Z'],
   ])('refuses %s = %s', (field, value) => {
     expect(create({ [field]: value }).success).toBe(false);
   });

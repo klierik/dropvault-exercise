@@ -74,6 +74,17 @@ describe('admin offers', () => {
       expect(rows).toHaveLength(0);
     });
 
+    it.each([
+      ['a NUL byte in the title', { title: 'a\u0000b' }],
+      ['a NUL byte in the description', { description: 'a\u0000b' }],
+      ['year 0000', { opensAt: '0000-01-01T00:00:00Z' }],
+      ['year 9999', { endsAt: '9999-12-31T23:59:59.999Z' }],
+    ])('refuses %s with 400, not 500', async (_, o) => {
+      const res = await create(o);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+    });
+
     it('refuses a window that does not end after it opens', async () => {
       const res = await create({ opensAt: at(HOUR), endsAt: at(HOUR) });
       expect(res.status).toBe(400);
