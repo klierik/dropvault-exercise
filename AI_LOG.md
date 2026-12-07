@@ -216,3 +216,21 @@ native
 fix small issues
 ```
 → Fixed the five minor review findings test-first: `units_status_consistent` CHECK and no hard-coded TTL default (migration 0001), `bootTestApp` closes its pool on failure, `afterAll` tolerates a failed boot, `.js` imports in contracts tests.
+
+## Session 4 (continued) — 2026-12-07 · Test automation hooks
+
+### 4.6 · 17:33 UTC
+```text
+Додай husky
+Додай запуск тестів перед push
+Додай тести для: backend/frontend/packages/payment-mockup
+Додай запуск тестів лише для змінених файлів
+Додай claude hook для запуску тестів для файлів, що були редаговані claude (тест не повинен запускатись на файлах, котрі знаходятся в процесі редагування)
+```
+→ Claude played back its reading (frontend and payment-mock do not exist yet, so the hooks cover them through the Vitest projects glob; a PostToolUse hook only queues edited files and a Stop hook tests them) and asked whether "changed files only" belongs to pre-commit or pre-push.
+
+### 4.7 · 17:35 UTC
+```text
+A)
+```
+→ husky with pre-commit = `vitest related` on staged files and pre-push = typecheck + lint + full suite; Claude Code PostToolUse queue + Stop hook that runs related tests and blocks on failure (max 3 times); shared `scripts/test-related.mjs`; Postgres hint in the test global setup.
