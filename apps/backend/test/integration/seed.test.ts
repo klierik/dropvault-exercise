@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reservations } from '../../src/db/schema.js';
+import { giftClaims, orders, payments, reservations, units, webhookEvents } from '../../src/db/schema.js';
 import { runSeed, type SeedSummary } from '../../src/seed/seed.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 import { loginAs } from '../helpers/login.js';
@@ -33,15 +33,56 @@ describe('seed', () => {
     const [player] = await rows<{ id: string }>(
       sql`select id from users where email = 'player1@dropvault.test'`,
     );
-    await t.db.insert(reservations).values({
-      offerId: offer!.id,
-      buyerId: player!.id,
-      holderId: player!.id,
-      qty: 1,
-      status: 'held',
-      expiresAt: new Date(now.getTime() + 7 * MIN),
-      createdAt: now,
+    // A full purchase trail: reservation → sold unit → order → payment → webhook → gift claim.
+    const [reservation] = await t.db
+      .insert(reservations)
+      .values({
+        offerId: offer!.id,
+        buyerId: player!.id,
+        holderId: player!.id,
+        qty: 1,
+        status: 'converted',
+        expiresAt: new Date(now.getTime() + 7 * MIN),
+        createdAt: now,
+      })
+      .returning({ id: reservations.id });
+    const [order] = await t.db
+      .insert(orders)
+      .values({
+        reservationId: reservation!.id,
+        offerId: offer!.id,
+        buyerId: player!.id,
+        holderId: player!.id,
+        qty: 1,
+        status: 'confirmed',
+        createdAt: now,
+      })
+      .returning({ id: orders.id });
+    await t.db
+      .update(units)
+      .set({
+        status: 'sold',
+        holderId: player!.id,
+        reservationId: reservation!.id,
+        reservedUntil: now,
+        orderId: order!.id,
+      })
+      .where(sql`${units.offerId} = ${offer!.id} and ${units.serial} = 1`);
+    await t.db
+      .insert(payments)
+      .values({ orderId: order!.id, providerPaymentId: 'pay_1', amountCents: 100, status: 'succeeded', createdAt: now });
+    await t.db.insert(webhookEvents).values({
+      eventId: 'evt_1',
+      providerPaymentId: 'pay_1',
+      type: 'payment.succeeded',
+      payload: {},
+      signatureValid: true,
+      outcome: 'applied',
+      receivedAt: now,
     });
+    await t.db
+      .insert(giftClaims)
+      .values({ orderId: order!.id, recipientId: player!.id, tokenHash: 'h', expiresAt: now });
 
     second = await runSeed(t.db, now);
   }, 60_000);
@@ -57,7 +98,10 @@ describe('seed', () => {
   });
 
   it('reseed wipes demo state', async () => {
-    expect(await count(sql`select count(*) n from reservations`)).toBe(0);
+    for (const table of ['reservations', 'orders', 'payments', 'webhook_events', 'gift_claims']) {
+      expect(await count(sql`select count(*) n from ${sql.identifier(table)}`), table).toBe(0);
+    }
+    expect(await count(sql`select count(*) n from units where status <> 'free'`)).toBe(0);
   });
 
   it('produces the same catalog on every run', async () => {
