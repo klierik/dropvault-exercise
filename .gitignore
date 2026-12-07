@@ -15,3 +15,7 @@ coverage/
 *.tsbuildinfo
 # Claude Code Stop-hook queue of edited files (per session)
 .claude/test-queue/
+# Local env files (secrets); only the .env.example templates are committed
+.env
+.env.*
+!.env.example
