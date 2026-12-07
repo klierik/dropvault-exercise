@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { parseEnv } from '../../src/config/env.js';
+
+const base = { DATABASE_URL: 'postgres://x' };
+
+describe('parseEnv', () => {
+  it('applies defaults', () => {
+    const env = parseEnv(base);
+    expect(env.RESERVATION_TTL_SECONDS).toBe(420);
+    expect(env.GIFT_CLAIM_TTL_HOURS).toBe(72);
+    expect(env.SWEEP_INTERVAL_MS).toBe(15_000);
+    expect(env.PORT).toBe(3000);
+    expect(env.CLOCK_MODE).toBe('system');
+  });
+
+  it('rejects an unknown CLOCK_MODE, naming the variable', () => {
+    expect(() => parseEnv({ ...base, CLOCK_MODE: 'foo' })).toThrow(/CLOCK_MODE/);
+  });
+
+  it('rejects a non-numeric TTL, naming the variable', () => {
+    expect(() => parseEnv({ ...base, RESERVATION_TTL_SECONDS: 'abc' })).toThrow(/RESERVATION_TTL_SECONDS/);
+  });
+});

@@ -1,3 +1,8 @@
 packages:
   - packages/*
   - apps/*
+
+# Native binaries that need their install scripts.
+allowBuilds:
+  '@swc/core': true
+  esbuild: true

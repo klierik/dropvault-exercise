@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+// The only place that reads process.env. Defaults are dev-only conveniences, never production secrets.
+const DEV_SECRET = 'dev-only-change-me';
+
+const EnvSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(3000),
+  DATABASE_URL: z.url().default('postgres://dropvault:dropvault@localhost:5432/dropvault'),
+  DATABASE_URL_TEST: z.url().default('postgres://dropvault:dropvault@localhost:5432/dropvault_test'),
+  JWT_SECRET: z.string().min(1).default(DEV_SECRET),
+  WEBHOOK_SECRET: z.string().min(1).default(DEV_SECRET),
+  PAYMENT_MOCK_URL: z.url().default('http://localhost:4000'),
+  PAYMENT_MOCK_API_KEY: z.string().min(1).default(DEV_SECRET),
+  PUBLIC_API_URL: z.url().default('http://localhost:3000'),
+  FRONTEND_URL: z.url().default('http://localhost:5173'),
+  CLOCK_MODE: z.enum(['system', 'controllable']).default('system'),
+  RESERVATION_TTL_SECONDS: z.coerce.number().int().positive().default(420),
+  GIFT_CLAIM_TTL_HOURS: z.coerce.number().int().positive().default(72),
+  SWEEP_INTERVAL_MS: z.coerce.number().int().positive().default(15_000),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = EnvSchema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    throw new Error(`Invalid environment:\n  ${problems.join('\n  ')}`);
+  }
+  return result.data;
+}
+
+export const env: Env = parseEnv(process.env);
