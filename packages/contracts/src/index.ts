@@ -3,3 +3,4 @@ export * from './enums.js';
 export * from './errors.js';
 export * from './auth.js';
 export * from './reservations.js';
+export * from './catalog.js';
