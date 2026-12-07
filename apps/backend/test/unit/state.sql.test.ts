@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { availableUnitPredicate, dropStateSql } from '../../src/catalog/state.sql.js';
+import { availableUnitPredicate, dropStateSql } from '../../src/inventory/state.sql.js';
 
 const dialect = new PgDialect();
 const render = (q: ReturnType<typeof sql>) => dialect.sqlToQuery(q);

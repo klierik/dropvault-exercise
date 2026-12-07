@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { asc, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db/db.module.js';
 import { games } from '../db/schema.js';
-import { availableUnitPredicate, dropStateSql } from './state.sql.js';
+import { availableUnitPredicate, dropStateSql } from '../inventory/state.sql.js';
 
 // A type alias, not an interface: db.execute needs an index-compatible row type.
 type OfferRow = {

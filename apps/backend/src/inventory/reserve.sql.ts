@@ -1,5 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { availableUnitPredicate } from '../catalog/state.sql.js';
+import { availableUnitPredicate } from './state.sql.js';
 
 /** Postgres int[] literal, or NULL. Serials are validated ints, so the literal cannot carry anything else. */
 export const intArray = (xs: number[] | null): SQL =>

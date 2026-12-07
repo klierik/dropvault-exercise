@@ -29,9 +29,9 @@ src/            main.ts, app.module.ts, health.controller.ts
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
                           seed.ts runSeed(db, now) (truncate + insert, one transaction), guard.ts (local hosts only),
                           cli.ts (migrate + seed; built into dist-seed/ so it never deletes a running backend's dist/)
-  catalog/                state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (reused by inventory);
-                          public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository
-  inventory/              reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
+  catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository
+  inventory/              state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (catalog reads it);
+                          reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
                           (lockHolder, reserveUnits, diagnose, stockCounts)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)

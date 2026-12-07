@@ -1,7 +1,7 @@
 import type { ErrorCode } from '@dropvault/contracts';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { availableUnitPredicate } from '../catalog/state.sql.js';
+import { availableUnitPredicate } from './state.sql.js';
 import type { Db, Tx } from '../db/db.module.js';
 import { findAndReserveSql, type FindAndReserveParams, holderLockSql, intArray } from './reserve.sql.js';
 
