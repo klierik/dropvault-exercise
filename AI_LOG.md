@@ -445,3 +445,49 @@ Native
 fix minor issues
 ```
 → Fixed all five deferred review minors. Test-first: a backslash in `q` is now pinned as a literal character (mutation-checked), and instants without seconds (`10:00+02:00`) are accepted. Moved the availability predicate into `inventory/`, so the only writer of units no longer imports from the catalog. `GET /offers` is now one statement: filters narrow offers first, the state filter uses EXISTS, and exact counts run only for the page rows. `total` and `items` now come from one snapshot. Measured on seed data: 18 → 4.5 ms per list, 35 → 4.8 ms with a state filter. One commit came out incomplete because `git add` failed on the old path; Claude saw it in `git status` and completed the unpushed commit.
+
+### 8.5 · 20:16 UTC
+```text
+онови статус задачі
+```
+→ ("Update the task status.") Posted a comment on issue #6 with the minor-fix commit SHAs and the checks that were run.
+
+### 8.6 · 20:17 UTC
+```text
+так, закрий
+```
+→ ("Yes, close it.") Closed issue #6 with a summary of what was delivered.
+
+## Session 9 — 2026-12-07 · Task 7: admin offers API and kill switch
+
+### 9.1 · 20:18 UTC
+```text
+/brainstorming Виконай "Task #7", оновлюй статус задачі в процесі виконання
+```
+→ ("Do Task #7, keep the task status updated as you go.") Read issue #7, the plan, spec §10–§11 and the reserve SQL. The reserve statement already checks `paused_at` and reads the per-player limit on every request, so there was only one sensible approach: a thin `admin/` module over the existing catalog reads, stock counts and availability predicate. Proposed a short design with Claude's calls: unit rows inserted with `generate_series` in the same transaction as the offer; unknown game → 400; pause and resume idempotent; limit/TTL edits apply to new reserves only (holds are never extended or shortened); the admin list is unpaged. Posted a start comment on #7.
+
+### 9.2 · 20:20 UTC
+```text
+approve
+```
+→ Wrote the short design (local `.claude/specs/`) and a 4-task plan with five review-focus cases: an instant without an offset, a PATCH with no fields or a foreign field, a limit lowered below what a player holds, a TTL change during a hold, and a pause while a hold is in place.
+
+### 9.3 · 20:25 UTC
+```text
+native
+```
+→ Chose inline execution. Implemented test-first:
+- admin contracts;
+- create, list and stock: stock reads state and counts in one repeatable-read snapshot;
+- pause/resume and limit/TTL edits;
+- the time-to-halt KPI test: 50 parallel reserves after pause returned → 0 accepted. Mutation-checked: removing `paused_at is null` from the reserve statement fails it.
+
+DECISIONS gained the kill-switch decision and the time-to-halt KPI, including the accepted in-flight window (one statement wide).
+
+Claude's own first assertion on `serverNow` was wrong: it expected an exact match, but the controllable clock moves with real time. Claude caught it when the test failed and asserted a before/after window instead.
+
+A fresh Opus reviewer found no Critical or Important issues and four Minors. Claude probed two of them and re-graded both to Important:
+- A NUL byte in the title answered 500.
+- A drop dated in year 0000 was stored, and from then on every `GET /admin/offers` answered 500.
+
+Both are now 400. Two minors are deferred: the env TTL range is wider than the API's, and a comment on `StockView.available` overstates what it means.
