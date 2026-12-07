@@ -21,6 +21,7 @@ git branch --show-current            # must print develop; otherwise: git switch
 git status --short                   # know every changed file before staging
 ```
 
+- Git hooks run for you: pre-commit runs the tests related to staged files, pre-push runs typecheck + lint + the full suite (start Postgres first). Never `--no-verify`; a failing hook means fix or report, not bypass.
 - Run the tests for what you touched and read the result. If something you cannot fix fails, say so in the commit body and the PR; never claim a pass you did not see.
 - Run `bash .claude/skills/maintaining-docs/scripts/check-docs.sh`. `ERROR` blocks the commit. `WARN docs-drift` needs a deliberate answer (see the `maintaining-docs` skill).
 - Never stage `.env` (only `.env.example`), `.claude/ai-log/`, `.claude/settings.local.json`, `.omc/`, or any raw session export. Stage explicit paths, never `git add -A` / `git add .` blind.

@@ -13,3 +13,5 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+# Claude Code Stop-hook queue of edited files (per session)
+.claude/test-queue/

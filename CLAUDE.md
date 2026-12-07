@@ -44,6 +44,8 @@ docker compose up -d postgres                          start Postgres (healthche
 
 Backend env: every variable has a dev default; see `apps/backend/.env.example`. Seed arrives with Task 4.
 
+Hooks (installed by `pnpm install` via husky): **pre-commit** runs `vitest related` on the staged files (by hand: `pnpm test:related <file>...`); **pre-push** runs `pnpm -r typecheck && pnpm lint && pnpm test` (Postgres must be up). Claude Code: a `PostToolUse` hook queues every file Claude edits, and a `Stop` hook runs the related tests once Claude ends its turn, so a file is never tested mid-edit; failures block the stop (up to 3 times in a row) and go back to Claude to fix. Never bypass with `--no-verify`.
+
 ## Invariants (never trade these for speed)
 
 - **No oversell:** sold + reserved never exceeds stock; stock never below zero; a numbered serial is sold at most once. Enforce in the data store atomically, not with read-then-write in application code.

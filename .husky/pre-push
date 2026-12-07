@@ -1,0 +1,2 @@
+# Full check before anything reaches the remote. Backend tests need Postgres: docker compose up -d postgres
+pnpm -r typecheck && pnpm lint && pnpm test
