@@ -15,6 +15,8 @@ export const ERROR_CODES = [
   'RESERVATION_NOT_FOUND',
   'GIFT_ALREADY_CLAIMED',
   'GIFT_EXPIRED',
+  /** Unexpected server error (500); details are logged, never returned. */
+  'INTERNAL',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
