@@ -73,6 +73,7 @@ const ADJECTIVES = ['Aurora', 'Obsidian', 'Solar', 'Phantom', 'Crimson', 'Frostb
 const SKIN_NOUNS = ['Blade', 'Armor', 'Helm', 'Wings', 'Racer', 'Rifle', 'Cloak', 'Mount'];
 const BUNDLE_NOUNS = ['Starter Bundle', 'Champion Bundle', 'Collector Crate', 'Explorer Kit', 'Founder Pack'];
 const PASS_NOUNS = ['Season Pass', 'Battle Pass', 'Elite Pass'];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const POOLED_CATEGORIES = ['currency_pack', 'bundle', 'battle_pass'] as const satisfies readonly Category[];
 
 // Bucket sizes from design spec §13: 2 opening during the demo, 20 ended, 110 live, 18 days ahead = 150.
@@ -116,9 +117,10 @@ export function buildOffers(now: Date): OfferSpec[] {
           : category === 'bundle'
             ? `${r.pick(ADJECTIVES)} ${r.pick(BUNDLE_NOUNS)}`
             : `${r.pick(ADJECTIVES)} ${r.pick(PASS_NOUNS)}`;
+    // Unique within the game; repeats get a roman-numeral edition ("500 Shards 2" would read as a quantity).
     let title = base;
-    for (let n = 2; usedTitles.has(title); n++) title = `${base} ${n}`;
-    usedTitles.add(title);
+    for (let n = 2; usedTitles.has(`${game.slug}|${title}`); n++) title = `${base} ${ROMAN[n]}`;
+    usedTitles.add(`${game.slug}|${title}`);
 
     offers.push({
       gameSlug: game.slug,

@@ -104,6 +104,11 @@ describe('seed', () => {
     expect(await count(sql`select count(*) n from units where status <> 'free'`)).toBe(0);
   });
 
+  it('gives every offer a title unique within its game, without bare numeric suffixes', async () => {
+    expect(await count(sql`select count(*) - count(distinct (game_id, title)) n from offers`)).toBe(0);
+    expect(await count(sql`select count(*) n from offers where title ~ ' [0-9]+$'`)).toBe(0);
+  });
+
   it('produces the same catalog on every run', async () => {
     expect(await catalog()).toEqual(firstCatalog);
   });
