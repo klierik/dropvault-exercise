@@ -7,7 +7,7 @@ describe('error body', () => {
   beforeAll(async () => {
     t = await bootTestApp();
   });
-  afterAll(() => t.close());
+  afterAll(() => t?.close());
 
   it('unknown route → 404 NOT_FOUND in the uniform shape, with X-Server-Now', async () => {
     const res = await request(t.app.getHttpServer()).get('/nope');

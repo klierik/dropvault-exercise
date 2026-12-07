@@ -7,7 +7,7 @@ describe('clock over HTTP', () => {
   beforeAll(async () => {
     t = await bootTestApp();
   });
-  afterAll(() => t.close());
+  afterAll(() => t?.close());
 
   it('GET /health reports the controlled clock', async () => {
     t.clock.advance(420_000);

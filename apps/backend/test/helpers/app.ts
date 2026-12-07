@@ -27,21 +27,27 @@ let migrated: Promise<void> | undefined;
 /** Nest app on the test database with a ControllableClock; every call starts from empty tables. */
 export async function bootTestApp(): Promise<TestApp> {
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL_TEST });
-  const db = createDb(pool);
-  migrated ??= runMigrations(db);
-  await migrated;
-  await db.execute(sql.raw(`truncate ${tableNames.join(', ')} restart identity cascade`));
+  try {
+    const db = createDb(pool);
+    migrated ??= runMigrations(db);
+    await migrated;
+    await db.execute(sql.raw(`truncate ${tableNames.join(', ')} restart identity cascade`));
 
-  const clock = new ControllableClock();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(CLOCK)
-    .useValue(clock)
-    .overrideProvider(PG_POOL)
-    .useValue(pool)
-    .compile();
-  const app = moduleRef.createNestApplication({ rawBody: true });
-  await app.init();
+    const clock = new ControllableClock();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(CLOCK)
+      .useValue(clock)
+      .overrideProvider(PG_POOL)
+      .useValue(pool)
+      .compile();
+    const app = moduleRef.createNestApplication({ rawBody: true });
+    await app.init();
 
-  // Closing the app ends the pool (DbModule shutdown hook).
-  return { app, clock, db, close: () => app.close() };
+    // Closing the app ends the pool (DbModule shutdown hook).
+    return { app, clock, db, close: () => app.close() };
+  } catch (e) {
+    // Without this an open pool keeps the Vitest worker alive and hides the real failure.
+    await pool.end();
+    throw e;
+  }
 }
