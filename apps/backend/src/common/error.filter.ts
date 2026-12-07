@@ -31,9 +31,9 @@ export class ErrorFilter implements ExceptionFilter {
     if (exception instanceof DomainError) {
       return { status: exception.status, code: exception.code, message: exception.message };
     }
-    // HttpException from Nest (unknown route, …) or an http-errors error from body-parser (malformed JSON, too large).
-    const status = exception instanceof HttpException ? exception.getStatus() : clientErrorStatus(exception);
-    if (status !== undefined) {
+    // 4xx from Nest (unknown route, …) or from body-parser (malformed JSON, too large). 5xx falls through to INTERNAL.
+    const status = exception instanceof HttpException ? exception.getStatus() : bodyParserStatus(exception);
+    if (status !== undefined && status >= 400 && status < 500) {
       const message = exception instanceof Error ? exception.message : 'Request failed';
       return { status, code: CODE_BY_STATUS[status] ?? 'VALIDATION', message };
     }
@@ -42,7 +42,11 @@ export class ErrorFilter implements ExceptionFilter {
   }
 }
 
-function clientErrorStatus(exception: unknown): number | undefined {
-  const status = (exception as { status?: unknown } | null)?.status;
-  return typeof status === 'number' && status >= 400 && status < 500 ? status : undefined;
+/**
+ * body-parser raises http-errors marked expose: true. Other errors that merely carry a .status
+ * (e.g. an upstream HTTP client) are not the caller's fault and stay INTERNAL.
+ */
+function bodyParserStatus(exception: unknown): number | undefined {
+  const e = exception as { status?: unknown; expose?: unknown } | null;
+  return e?.expose === true && typeof e.status === 'number' ? e.status : undefined;
 }
