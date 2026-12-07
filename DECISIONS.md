@@ -1,7 +1,7 @@
 # DropVault — Decisions
 
 Each decision: options considered, the choice, and what it costs. Code references are under `apps/backend/src/`.
-Sections for webhook handling, late payment, caching, data stores, the remaining KPIs and the AI workflow are added with the code they describe.
+Sections for caching, data stores, the remaining KPIs and the AI workflow are added with the code they describe.
 
 ## 1. Inventory model
 
@@ -56,6 +56,50 @@ Sections for webhook handling, late payment, caching, data stores, the remaining
 - `GET /reservations/:id` shows `expired` for a `held` row whose `expires_at` has passed, before any sweeper runs. A lapsed hold also stops counting toward the player's limit.
 - Numbered reservations store the serials actually reserved in `requested_serials`, so the reservation still shows them after its units went to another player.
 
+## 4. Webhook handling
+
+**Options**
+- **Trust the browser redirect** back from the pay page: forgeable and lost when the tab closes; rejected (the brief: only the webhook confirms).
+- **Process webhooks with checks in application code** (read the payment, `if` on its status, write): duplicates arriving in parallel both pass the read.
+- **Idempotency key + database state machine:** a unique event id absorbs redeliveries, and each payment transition is one conditional `UPDATE … WHERE status = <from>`, so it can happen once whatever the arrival order.
+
+**Choice: idempotency key + state machine** (`payments/webhook.service.ts`, `webhook.repository.ts`), one transaction per webhook:
+1. **Signature first.** `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(WEBHOOK_SECRET, t + "." + rawBody)>`, verified over the exact received bytes (`rawBody: true`) with a constant-time compare. Missing or wrong → 401 and a `webhook_events` row with `outcome = 'rejected'`, `signature_valid = false` and `event_id = NULL`: the unverified id is kept only in `payload`, so a forged event cannot pre-claim the id of the real one. A signed body that fails the `WebhookPayload` schema → 400 and the same kind of row (`signature_valid = true`). A signed body that is not JSON at all is refused 400 by the JSON parser before the handler and leaves no row.
+2. **Idempotency.** `INSERT … ON CONFLICT (event_id) DO NOTHING`; a conflict means a redelivery → a history row `duplicate` (`event_id` NULL), nothing else changes. Parallel copies of one event queue on the unique index until the first commits.
+3. **State machine on `payments`:** `pending → succeeded | failed`, `failed → succeeded` (money moved, so `succeeded` wins whatever the arrival order), `succeeded → refund_pending → refunded`. `succeeded` never goes back to `failed`: a late `failed` updates 0 rows → `ignored_terminal`.
+4. **`failed`:** the order stays `awaiting_payment` while the reservation lives (the player may pay again: checkout creates a new payment); it becomes `failed` once the reservation has lapsed.
+5. **`succeeded`:** lock the order row (`FOR UPDATE`). Already `confirmed` by another payment of the same order → this payment is refunded (`duplicate_payment_refunded`), no unit moves. Otherwise sell the units still tagged with the reservation (`InventoryRepository.sellHeld`); all of them → order `confirmed`, receipt id (128 random bits, base64url), reservation `converted`, and for a gift a `gift_claims` row holding only the SHA-256 of a 256-bit claim token (the link is logged as `GIFT_CLAIM_LINK …`, expiry `GIFT_CLAIM_TTL_HOURS` = 72). Fewer → late payment (5).
+6. A signed event whose `orderId` or `amountCents` disagrees with our payment row, or names an unknown payment, is recorded and ignored (`ignored_terminal`, 200, warning logged).
+7. Every processed or ignored event answers 200 so the provider stops retrying.
+
+**Checkout** (`POST /reservations/:id/checkout`, `payments/checkout.service.ts`) runs in one transaction under `SELECT … FOR UPDATE` on the reservation row: buyer only (404 otherwise), lapsed → 409 `RESERVATION_EXPIRED` before any provider call, already paid → 409 `ALREADY_PAID`; the order is created on first call, a `pending` payment is returned again (its `pay_url` is stored), and otherwise the provider is called **inside** the lock and the payment row inserted. Parallel checkouts therefore create one payment. Trade-off: the transaction holds a pool connection for the provider's round trip (a local mock: milliseconds; a real provider would get an idempotency key and a call outside the lock). A provider error rolls the order back (500), and a retry starts clean.
+
+**Refunds** are never called inside the webhook transaction: the payment is marked `refund_pending`, and after commit `RefundService.flushPending()` calls the provider (`POST /refunds`, idempotent per payment there) and sets `refunded`. Each payment is locked with `FOR UPDATE SKIP LOCKED` for the length of its call, so two flushes never refund one payment twice. A provider error leaves it `refund_pending`; the sweeper (Task 11) calls `flushPending()` again.
+
+**Security trade-off: no signature max-age.** The brief requires late delivery to work, so an old timestamp is not rejected. Replaying a captured webhook is harmless: its event id is already recorded (→ `duplicate`) and the state machine has nowhere to go. The signature, not the network, is the trust boundary (`@Public` route).
+
+**Proof:** `test/integration/webhook.test.ts`: `succeeded` ×3 then `failed` → `applied, duplicate, duplicate, ignored_terminal`, 1 confirmed order, sold = qty, reserved 0; 5 parallel identical deliveries → 1 `applied`; unsigned and tampered → 401 with the real event still applying afterwards; `failed` then `succeeded` → confirmed; second payment of a confirmed order → refunded once. `test/integration/checkout.test.ts`: 10 parallel checkouts → 1 provider payment.
+
+## 5. Late payment
+
+A `succeeded` webhook can arrive after the reservation lapsed (slow provider, delayed retries, a slow payer). By then another player may hold or own the units.
+
+**Options**
+- **Refund every late payment:** simple, but punishes a payer whose units nobody took and leaves stock unsold.
+- **Honour every late payment** by force: oversells; rejected.
+- **Fulfil if possible, otherwise refund**, under the same guards as a reserve.
+
+**Choice: fulfil if possible, otherwise refund**, all inside a savepoint of the webhook transaction (`fulfil` / `fulfilLate` in `payments/webhook.service.ts`):
+- **Units still ours:** a unit still tagged with our reservation was not taken, so it is sold even after the lapse → `applied`.
+- **Pooled, units taken:** run the reserve statement for the missing count, for the same holder, at `$now` (holder advisory lock first, per-player limit, open and not paused, `FOR UPDATE SKIP LOCKED`), under a fresh reservation row born `converted`, and sell what it reserved → `late_fulfilled`. Another player's live hold is never touched.
+- **Numbered, serial taken:** never substituted: a player who paid for serial #7 gets #7 or the money back → refund.
+- **Drop ended (`$now >= ends_at`) or paused:** refund, even if units are free. The kill switch must also stop late sales.
+- **Refund:** roll back the savepoint (no unit changes), order `refunded`, payment `refund_pending` → `late_refunded`; the provider is called after commit (4).
+
+**Trade-off:** a late payer may get different pooled units (invisible to them) or a refund instead of the drop they wanted; the alternative is either oversell or refunding everyone. A late payment competes for stock like a new reserve, so under contention it can be refunded although a unit frees a moment later (the `SKIP LOCKED` false negative of 2).
+
+**Proof:** `test/integration/webhook.test.ts` ("late payment"): units untouched → `applied`; pooled with stock left → `late_fulfilled`, the rival's units intact; last unit sold elsewhere → `late_refunded`, refunded once, sold count unchanged; numbered serial taken, after `ends_at`, while paused → `late_refunded`; refund provider down → `refund_pending`, a later flush refunds exactly once.
+
 ## Back-office capability: kill switch
 
 **Options**
@@ -65,7 +109,7 @@ Sections for webhook handling, late payment, caching, data stores, the remaining
 **Choice: pause / resume** (`POST /admin/offers/:id/pause|resume`, admin role checked in the API). Pause stamps `offers.paused_at` from the injected clock; resume clears it. Both are idempotent: a second pause keeps the first stamp, resuming a running drop changes nothing.
 
 - Takes effect on the **next reserve statement**: the reserve `WHERE` requires `paused_at IS NULL` and reads the offer row on every request. Nothing caches it, so there is no propagation delay to wait out.
-- Existing holds stay: their units remain reserved and the player can still pay on time. A late payment on a paused drop is refunded (design spec §7.3; lands with checkout, Task 9).
+- Existing holds stay: their units remain reserved and the player can still pay on time. A late payment on a paused drop is refunded (see 5. Late payment).
 - `paused` is a flag next to the derived state (`live` + paused), not a fifth state, so the catalog and stock views keep one state model.
 - The same back office edits `perPlayerLimit` and `reservationTtlSeconds` (`PATCH /admin/offers/:id`). Reserve reads both per request, so a change applies to the next reserve only: existing holds keep their `expires_at` (holds are never extended or shortened), and a limit lowered below what a player already holds keeps those units and refuses that player more until they are under it.
 - A drop is created with all its unit rows in one transaction (`POST /admin/offers`), so a drop never exists without its stock.
