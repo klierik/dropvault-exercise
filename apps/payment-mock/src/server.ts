@@ -41,10 +41,17 @@ const PAY_ACTIONS: Record<string, { outcome: PaymentOutcome; type: WebhookType; 
   slow: { outcome: 'succeeded', type: 'payment.succeeded', slow: true },
 };
 
+/**
+ * The provider's own error codes: the backend API's codes plus transport and refund ones. The mock is a separate
+ * service, so these never join the backend's ERROR_CODES.
+ */
+type MockErrorCode = ErrorCode | 'NOT_PAID' | 'UNSUPPORTED_MEDIA_TYPE' | 'PAYLOAD_TOO_LARGE';
+const TRANSPORT_CODES: Record<number, MockErrorCode> = { 413: 'PAYLOAD_TOO_LARGE', 415: 'UNSUPPORTED_MEDIA_TYPE' };
+
 class HttpError extends Error {
   constructor(
     readonly status: number,
-    readonly code: ErrorCode,
+    readonly code: MockErrorCode,
     message: string,
   ) {
     super(message);
@@ -80,6 +87,7 @@ export function buildServer(deps: ServerDeps): MockServer {
   const pending = new Set<Promise<void>>();
   const queues = new Map<string, Promise<void>>();
   const schedule = (payment: Payment, type: WebhookType, times: number, delayMs: number) => {
+    if (type === 'payment.succeeded') payment.paid = true;
     const previous = queues.get(payment.id) ?? Promise.resolve();
     const job: Promise<void> = previous
       .then(() => deliverer.deliver(payment, type, { times, delayMs }))
@@ -115,13 +123,17 @@ export function buildServer(deps: ServerDeps): MockServer {
     if (error instanceof HttpError) {
       return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
     }
-    if (error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500) {
-      return reply.code(400).send({ error: { code: 'VALIDATION', message: error.message } });
+    const status = error.statusCode;
+    if (status !== undefined && status >= 400 && status < 500) {
+      const code = Object.hasOwn(TRANSPORT_CODES, status) ? TRANSPORT_CODES[status]! : 'VALIDATION';
+      return reply.code(code === 'VALIDATION' ? 400 : status).send({ error: { code, message: error.message } });
     }
     app.log.error(error);
     return reply.code(500).send({ error: { code: 'INTERNAL', message: 'internal error' } });
   });
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'no such route' } }));
+
+  app.get('/health', async () => ({ ok: true }));
 
   app.post('/payments', { onRequest: requireApiKey }, async (req, reply) => {
     const payment = store.create(parse(CreatePayment, req.body));
@@ -155,6 +167,8 @@ export function buildServer(deps: ServerDeps): MockServer {
 
   app.post('/refunds', { onRequest: requireApiKey }, async (req) => {
     const payment = findPayment(parse(Refund, req.body).providerPaymentId);
+    // Only money that moved can go back. Paid means a succeeded event was scheduled, not that it was received.
+    if (!payment.paid) throw new HttpError(409, 'NOT_PAID', 'payment has no succeeded event to refund');
     const alreadyRefunded = payment.refunded;
     payment.refunded = true;
     return { refunded: true, alreadyRefunded };

@@ -272,6 +272,47 @@ describe('delivery control', () => {
   });
 });
 
+describe('transport errors', () => {
+  it('a non-JSON content type → 415 UNSUPPORTED_MEDIA_TYPE', async () => {
+    const res = await mock.app.inject({
+      method: 'POST',
+      url: '/payments',
+      headers: { ...key, 'content-type': 'application/xml' },
+      payload: '<payment/>',
+    });
+    expect(res.statusCode).toBe(415);
+    expect(res.json().error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('a body over the limit → 413 PAYLOAD_TOO_LARGE', async () => {
+    const res = await mock.app.inject({
+      method: 'POST',
+      url: '/payments',
+      headers: { ...key, 'content-type': 'application/json' },
+      payload: JSON.stringify({ orderId: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+    expect(res.statusCode).toBe(413);
+    expect(res.json().error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('malformed JSON → 400 VALIDATION', async () => {
+    const res = await mock.app.inject({
+      method: 'POST',
+      url: '/payments',
+      headers: { ...key, 'content-type': 'application/json' },
+      payload: '{"orderId":',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('VALIDATION');
+  });
+});
+
+it('GET /health → 200 without a key', async () => {
+  const res = await mock.app.inject({ method: 'GET', url: '/health' });
+  expect(res.statusCode).toBe(200);
+  expect(res.json()).toEqual({ ok: true });
+});
+
 describe('create validation', () => {
   it.each([
     {},
@@ -286,8 +327,31 @@ describe('create validation', () => {
 });
 
 describe('refunds', () => {
+  const refund = (providerPaymentId: string) =>
+    mock.app.inject({ method: 'POST', url: '/refunds', headers: key, payload: { providerPaymentId } });
+
+  it('refuses a payment that was never paid: 409 NOT_PAID', async () => {
+    const { providerPaymentId: id } = await createPayment();
+    const res = await refund(id);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('NOT_PAID');
+    await click(id, 'fail');
+    expect((await refund(id)).statusCode).toBe(409);
+  });
+
+  it.each([
+    ['a pay-page succeed', (id: string) => click(id, 'succeed')],
+    ['a pay-page slow', (id: string) => click(id, 'slow')],
+    ['a delivered succeeded event', (id: string) => deliver(id, { type: 'payment.succeeded' })],
+  ])('accepts a payment paid through %s', async (_label, pay) => {
+    const { providerPaymentId: id } = await createPayment();
+    await pay(id);
+    expect((await refund(id)).json()).toEqual({ refunded: true, alreadyRefunded: false });
+  });
+
   it('is idempotent per providerPaymentId', async () => {
     const { providerPaymentId } = await createPayment();
+    await click(providerPaymentId, 'succeed');
     const first = await mock.app.inject({ method: 'POST', url: '/refunds', headers: key, payload: { providerPaymentId } });
     const second = await mock.app.inject({ method: 'POST', url: '/refunds', headers: key, payload: { providerPaymentId } });
     expect(first.json()).toEqual({ refunded: true, alreadyRefunded: false });

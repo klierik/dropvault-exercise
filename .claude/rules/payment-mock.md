@@ -30,9 +30,10 @@ Server-to-server routes need `X-Api-Key: PAYMENT_MOCK_API_KEY` (else 401 `UNAUTH
 | `GET /pay/:id` | HTML: Succeed / Fail / Slow |
 | `POST /pay/:id/{succeed,fail,slow}` | 303 to `returnUrl`; any other action → 404. The first click decides and schedules one webhook (slow: after `SLOW_DELAY_MS`); later clicks only redirect |
 | `POST /payments/:id/deliver {type, times? 1..10, delayMs? 0..600000}` (key) | 202; sends `times` deliveries of that event, whatever the recorded outcome (duplicates, late, `failed` after `succeeded`). Per payment, deliveries form one queue in request order (pay-page click included): a call starts after the previous one finished, its `delayMs` and retries included, so a delay also holds back later calls |
-| `POST /refunds {providerPaymentId}` (key) | 200 `{ refunded: true, alreadyRefunded }`; a repeat is a no-op |
+| `POST /refunds {providerPaymentId}` (key) | 200 `{ refunded: true, alreadyRefunded }`; a repeat is a no-op. Only a paid payment (a `payment.succeeded` was scheduled, by pay page or `/deliver`) → else 409 `NOT_PAID` |
+| `GET /health` | 200 `{ ok: true }` (compose healthcheck) |
 
-Errors: `{ error: { code, message } }`; unknown payment → 404 `NOT_FOUND`, bad body → 400 `VALIDATION`.
+Errors: `{ error: { code, message } }`; unknown payment → 404 `NOT_FOUND`, bad body or malformed JSON → 400 `VALIDATION`, unsupported content type → 415 `UNSUPPORTED_MEDIA_TYPE`, body over 1 MiB → 413 `PAYLOAD_TOO_LARGE`. The provider-only codes (`NOT_PAID` and the two transport ones) are local to the mock, not in the backend's `ERROR_CODES`.
 
 Webhooks: `eventId = "<providerPaymentId>:<type>"`, header `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(WEBHOOK_SECRET, t + "." + body)>` from `@dropvault/contracts/server`. `occurredAt` and `t` use the real clock: the mock is the external provider, not inventory code.
 

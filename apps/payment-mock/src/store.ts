@@ -10,6 +10,8 @@ export interface Payment {
   webhookUrl: string;
   /** Set by the first pay-page click; later clicks change nothing. */
   outcome: PaymentOutcome | null;
+  /** A `payment.succeeded` event was scheduled (pay page or /deliver): the mock treats the money as moved. */
+  paid: boolean;
   refunded: boolean;
 }
 
@@ -20,7 +22,7 @@ export class PaymentStore {
   private readonly byId = new Map<string, Payment>();
 
   create(input: NewPayment): Payment {
-    const payment: Payment = { ...input, id: `pay_${randomBytes(16).toString('base64url')}`, outcome: null, refunded: false };
+    const payment: Payment = { ...input, id: `pay_${randomBytes(16).toString('base64url')}`, outcome: null, paid: false, refunded: false };
     this.byId.set(payment.id, payment);
     return payment;
   }
