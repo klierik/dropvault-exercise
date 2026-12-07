@@ -81,7 +81,7 @@ export interface OfferPage {
   pageSize: number;
 }
 
-/** A serial-picker cell; `reserved_by_me` only for the viewer who holds it. */
+/** A serial-picker cell; `reserved_by_me` only for the viewer who made the reservation (a gift's buyer, not its recipient). */
 export interface UnitCell {
   serial: number;
   state: UnitCellState;
