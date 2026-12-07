@@ -267,3 +267,43 @@ commit
 commit
 ```
 → Committed the skill update and this log update as two commits on `develop` and pushed.
+
+## Session 4 (continued) — 2026-12-07 · Issue tracker status
+
+### 4.8 · 17:46 UTC
+```text
+update related ticket's status at https://github.com/klierik/dropvault-exercise/issues
+```
+→ Commented the delivered commit SHAs and checks on issues #19 (Task 1) and #2 (Task 2); both left open until the user calls them done.
+
+## Session 5 — 2026-12-07 · Issue #3: auth and roles
+
+### 5.1 · 17:47 UTC
+```text
+/brainstorming Task #3
+```
+→ Read issue #3, the plan and the code; proposed a short design: `jose` + `bcryptjs` + `cookie`, HS256 cookie `dv_session` (12 h, iat/exp from the injected clock), guard trusts claims (no DB read), same 401 for unknown email and wrong password, test-only stub admin route via `bootTestApp({ extraControllers })`.
+
+### 5.2 · 17:50 UTC
+```text
+approve
+```
+→ Wrote the short design and a two-task plan (contracts schema + `ZodPipe`; auth module + tests), with a Review Focus list of five failure modes to test.
+
+### 5.3 · 17:53 UTC
+```text
+native
+```
+→ Executed the plan inline with TDD: `feat(contracts)` (login schema, `USER_ROLES` moved to contracts, zod body pipe) and `feat(backend)` (login/logout/me, global `JwtGuard` + `@Public()`, `RolesGuard` + `@Roles('admin')`, `@CurrentUser()`, `loginAs`); then a fresh Opus reviewer found 0 critical / 0 important / 4 minor.
+
+### 5.4 · 17:59 UTC
+```text
+fix minor issues
+```
+→ Added a test that edits a real token's payload to `role: admin` (proved it fails when the guard decodes without verifying, where the older foreign-secret test did not), asserted the expiry 401 body, documented the trusted-claims trade-off; moved the seed to one shared cost-10 demo hash in the plan to close a login timing leak; ignored local `.env` files after the docs check blocked on an untracked one.
+
+### 5.5 · 18:01 UTC
+```text
+1
+```
+→ Curated this log, pushed `develop`, commented the commits on issue #3 and the plan changes on #4 and #18.
