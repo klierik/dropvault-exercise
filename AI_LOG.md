@@ -546,3 +546,29 @@ fix minor issues
 - `GET /health` was added, with a compose healthcheck.
 - `PUBLIC_URL` now follows `PAYMENT_MOCK_PORT`.
 - The image is now two-stage: the runtime has production dependencies only. Checked in the container that it has no typescript, tsx or vitest and reports healthy.
+
+## Session 11 — 2026-12-07 · Task 9: checkout, webhooks, late payment, refunds
+
+### 11.1 · 21:24 UTC
+```text
+/brainstorming Виконай "Task #9", оновлюй статус задачі в процесі виконання
+```
+→ ("Do Task #9, keep the task status updated as you go.") Read issue #9, spec §7, the schema and the inventory, reservation and test code. Found nothing open about what to build; proposed one approach (provider call inside the checkout transaction under the reservation row lock) with five calls of Claude's own: a new `ALREADY_PAID` code, 400 + rejected row for a signed malformed body, `ignored_terminal` for an event that disagrees with its payment, refunds flushed after commit with `SKIP LOCKED`, and `failed` closing the order only after the hold lapsed.
+
+### 11.2 · 21:28 UTC
+```text
+approve
+```
+→ Wrote the short design (local `.claude/specs/`) and a 4-task plan (checkout, webhook state machine, late path, docs) with five review-focus cases. Added a `payments.pay_url` column, needed so a repeat checkout returns the same pay link.
+
+### 11.3 · 21:32 UTC
+```text
+native
+```
+→ Chose inline execution. Implemented test-first, ticking issue #9 step by step: checkout (10 parallel calls → 1 provider payment, provider down → 500 and no rows), the signed idempotent webhook (`succeeded` ×3 + `failed` → `applied, duplicate, duplicate, ignored_terminal`; 5 parallel copies → 1 applied; forged events claim no event id), gift claims storing only the token hash, refunds after commit. The session hit the usage limit after Task 2.
+
+### 11.4 · 22:51 UTC
+```text
+Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.
+```
+→ (Sent automatically when the usage limit reset.) Resumed from the progress ledger: the late path (pooled re-reserve, numbered never substitutes, ended/paused → refund) and DECISIONS 4 and 5. A fresh Opus reviewer then found a Critical bug in Claude's own design: a late payment sold units still tagged with its lapsed hold without any check, so a player whose newer hold already used the limit ended with 4 units at limit 2 (reproduced), and paused or ended drops still sold late. Fixed test-first: once the hold has lapsed the payment goes through the full reserve statement; `refunded` orders became terminal. Four minors deferred (a checkout/webhook lock-order deadlock that the provider retry recovers, SQL in the refund service, refund flush inside the request, pool connection held during the provider call).
