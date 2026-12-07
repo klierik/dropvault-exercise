@@ -6,9 +6,10 @@ import { ErrorFilter } from './common/error.filter.js';
 import { ServerNowMiddleware } from './common/server-now.middleware.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health.controller.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
 
 @Module({
-  imports: [ClockModule, DbModule, AuthModule],
+  imports: [ClockModule, DbModule, AuthModule, ReservationsModule],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })

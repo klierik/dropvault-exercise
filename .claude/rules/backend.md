@@ -28,6 +28,10 @@ src/            main.ts, app.module.ts, health.controller.ts
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
                           seed.ts runSeed(db, now) (truncate + insert, one transaction), guard.ts (local hosts only),
                           cli.ts (migrate + seed; built into dist-seed/ so it never deletes a running backend's dist/)
+  inventory/              reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
+                          (lockHolder, reserveUnits, diagnose, stockCounts)
+  reservations/           POST /reservations (any logged-in user), GET /reservations/:id (buyer only, else 404);
+                          reservations.repository.ts inserts the 'held' row before units (immediate FK)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION)
 test/
   unit/                   no DB
