@@ -339,3 +339,9 @@ approve
 go ahead
 ```
 → Implemented TDD (watched the test fail on the missing module, then 7/7 green): `src/seed/{data,seed,cli}.ts`, shared `truncateAll` used by the seed and `bootTestApp`, `pnpm --filter backend seed` (~4 s, 261,081 units). A fresh Opus reviewer found no Critical/Important; Claude re-graded one Minor (seed crashes with `ERR_MODULE_NOT_FOUND` on a clean clone because contracts were not built) as a real reviewer-facing failure, reproduced it by removing `packages/contracts/dist`, and fixed the script to build contracts first. Five cosmetic/robustness minors deferred.
+
+### 6.6 · 18:15 UTC
+```text
+resolve minor issues
+```
+→ Fixed the five deferred review minors, each test-first, in separate commits. Reseed test now leaves a full purchase trail (mutation-checked: excluding `webhook_events` from the truncate turns it red). Titles are unique per game with roman editions. The seed refuses a non-local `DATABASE_URL` unless `SEED_ALLOW_REMOTE=true`. It builds into `dist-seed/`, so it no longer deletes a running backend's `dist/` (reproduced with a marker file). Documented restarting a controllable-clock backend after reseeding.
