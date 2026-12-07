@@ -130,12 +130,146 @@ describe('admin offers', () => {
     });
   });
 
+  describe('pause / resume (kill switch)', () => {
+    const pause = (id: string) => http().post(`/admin/offers/${id}/pause`).set('cookie', admin.cookie);
+    const resume = (id: string) => http().post(`/admin/offers/${id}/resume`).set('cookie', admin.cookie);
+    const pausedAt = async (id: string) => {
+      const { rows } = await t.db.execute<{ paused_at: string | null }>(sql`select paused_at from offers where id = ${id}`);
+      const v = rows[0]!.paused_at;
+      return v === null ? null : new Date(v);
+    };
+
+    it('stamps paused_at from the clock and keeps the first stamp on a second pause', async () => {
+      const id = (await create()).body.id as string;
+      const before = t.clock.now().getTime();
+      const res = await pause(id);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id, paused: true, state: 'live' });
+      const first = (await pausedAt(id))!.getTime();
+      expect(first).toBeGreaterThanOrEqual(before);
+      expect(first).toBeLessThanOrEqual(t.clock.now().getTime());
+
+      t.clock.advance(1000);
+      expect((await pause(id)).status).toBe(200);
+      expect((await pausedAt(id))!.getTime()).toBe(first);
+    });
+
+    it('refuses reserves while paused and accepts them after resume', async () => {
+      const id = (await create()).body.id as string;
+      await pause(id);
+      const refused = await reserve(player.cookie, { offerId: id, qty: 1 });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.code).toBe('PAUSED');
+
+      const res = await resume(id);
+      expect(res.status).toBe(200);
+      expect(res.body.paused).toBe(false);
+      expect(await pausedAt(id)).toBeNull();
+      expect((await reserve(player.cookie, { offerId: id, qty: 1 })).status).toBe(201);
+    });
+
+    it('KPI time-to-halt: no reserve started after pause returned succeeds', async () => {
+      const id = (await create({ stockTotal: 100, perPlayerLimit: 1 })).body.id as string;
+      const players = await Promise.all(Array.from({ length: 50 }, () => createPlayer(t)));
+      expect((await pause(id)).status).toBe(200);
+
+      const results = await Promise.all(players.map((p) => reserve(p.cookie, { offerId: id, qty: 1 })));
+      expect(results.filter((r) => r.status === 201)).toHaveLength(0);
+      expect(results.every((r) => r.status === 409 && r.body.error.code === 'PAUSED')).toBe(true);
+      expect((await stock(id)).body).toMatchObject({ available: 100, reserved: 0, sold: 0, paused: true });
+    });
+
+    it('leaves existing holds in place when paused', async () => {
+      const id = (await create()).body.id as string;
+      const held = await reserve(player.cookie, { offerId: id, qty: 1 });
+      expect(held.status).toBe(201);
+      await pause(id);
+      expect((await stock(id)).body).toMatchObject({ reserved: 1, available: 9, paused: true });
+      const r = await http().get(`/reservations/${held.body.reservationId}`).set('cookie', player.cookie);
+      expect(r.status).toBe(200);
+      expect(r.body.status).toBe('held');
+    });
+
+    it('treats resume of an unpaused drop as a no-op and keeps an upcoming drop upcoming', async () => {
+      const live = (await create()).body.id as string;
+      const res = await resume(live);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ paused: false, state: 'live' });
+
+      const upcoming = (await create({ opensAt: at(HOUR), endsAt: at(2 * HOUR) })).body.id as string;
+      await pause(upcoming);
+      expect((await resume(upcoming)).body).toMatchObject({ paused: false, state: 'upcoming' });
+    });
+
+    it('answers 404 for an unknown drop', async () => {
+      for (const call of [pause, resume]) {
+        const res = await call(randomUUID());
+        expect(res.status).toBe(404);
+        expect(res.body.error.code).toBe('NOT_FOUND');
+      }
+    });
+  });
+
+  describe('PATCH /admin/offers/:id', () => {
+    const patch = (id: string, b: object) => http().patch(`/admin/offers/${id}`).set('cookie', admin.cookie).send(b);
+
+    it('lowering the limit keeps held units and refuses the holder more', async () => {
+      const id = (await create({ perPlayerLimit: 3 })).body.id as string;
+      const holder = await createPlayer(t);
+      expect((await reserve(holder.cookie, { offerId: id, qty: 2 })).status).toBe(201);
+
+      const res = await patch(id, { perPlayerLimit: 1 });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ perPlayerLimit: 1, reservationTtlSeconds: 420 });
+      expect((await stock(id)).body.reserved).toBe(2);
+
+      const more = await reserve(holder.cookie, { offerId: id, qty: 1 });
+      expect(more.status).toBe(409);
+      expect(more.body.error.code).toBe('LIMIT_REACHED');
+      const other = await createPlayer(t);
+      expect((await reserve(other.cookie, { offerId: id, qty: 1 })).status).toBe(201);
+    });
+
+    it('a new TTL applies to new holds only', async () => {
+      const id = (await create()).body.id as string;
+      const first = await reserve(player.cookie, { offerId: id, qty: 1 });
+      const expiresAt = first.body.expiresAt as string;
+
+      const res = await patch(id, { reservationTtlSeconds: 60 });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ reservationTtlSeconds: 60, perPlayerLimit: 5 });
+
+      const kept = await http().get(`/reservations/${first.body.reservationId}`).set('cookie', player.cookie);
+      expect(kept.body.expiresAt).toBe(expiresAt);
+
+      const other = await createPlayer(t);
+      const before = t.clock.now().getTime();
+      const second = await reserve(other.cookie, { offerId: id, qty: 1 });
+      const ttl = new Date(second.body.expiresAt).getTime() - before;
+      expect(ttl).toBeGreaterThanOrEqual(60_000);
+      expect(ttl).toBeLessThan(61_000);
+    });
+
+    it('refuses an empty body and answers 404 for an unknown drop', async () => {
+      const id = (await create()).body.id as string;
+      const empty = await patch(id, {});
+      expect(empty.status).toBe(400);
+      expect(empty.body.error.code).toBe('VALIDATION');
+      const missing = await patch(randomUUID(), { perPlayerLimit: 2 });
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+    });
+  });
+
   describe('authorization', () => {
     const id = randomUUID();
     const ROUTES: [string, string][] = [
       ['get', '/admin/offers'],
       ['post', '/admin/offers'],
       ['get', `/admin/offers/${id}/stock`],
+      ['patch', `/admin/offers/${id}`],
+      ['post', `/admin/offers/${id}/pause`],
+      ['post', `/admin/offers/${id}/resume`],
     ];
 
     it.each(ROUTES)('%s %s → 403 for a player, 401 without a session', async (method, path) => {

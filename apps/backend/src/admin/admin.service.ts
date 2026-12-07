@@ -1,4 +1,4 @@
-import type { CreateOfferRequest, OfferDetail, OfferSummary, StockView } from '@dropvault/contracts';
+import type { CreateOfferRequest, OfferDetail, OfferSummary, StockView, UpdateOfferRequest } from '@dropvault/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { CatalogRepository } from '../catalog/catalog.repository.js';
 import { CLOCK, type Clock } from '../clock/clock.js';
@@ -31,6 +31,27 @@ export class AdminService {
       return offer.id;
     });
     return (await this.catalog.getOffer(this.db, id, now))!;
+  }
+
+  pause(id: string): Promise<OfferDetail> {
+    const now = this.clock.now();
+    return this.afterWrite(id, now, this.admin.setPaused(this.db, id, now));
+  }
+
+  resume(id: string): Promise<OfferDetail> {
+    return this.afterWrite(id, this.clock.now(), this.admin.setPaused(this.db, id, null));
+  }
+
+  update(id: string, patch: UpdateOfferRequest): Promise<OfferDetail> {
+    return this.afterWrite(id, this.clock.now(), this.admin.update(this.db, id, patch));
+  }
+
+  /** The offer as it is after a one-row write; 404 when the write found no offer. */
+  private async afterWrite(id: string, now: Date, write: Promise<boolean>): Promise<OfferDetail> {
+    if (!(await write)) throw notFound();
+    const offer = await this.catalog.getOffer(this.db, id, now);
+    if (!offer) throw notFound();
+    return offer;
   }
 
   list(): Promise<OfferSummary[]> {
