@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 6 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`). Not in compose yet.
+Status: Task 7 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`), admin offers API (create, list, stock, limit/TTL edit, pause/resume). Not in compose yet.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
@@ -29,10 +29,12 @@ src/            main.ts, app.module.ts, health.controller.ts
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
                           seed.ts runSeed(db, now) (truncate + insert, one transaction), guard.ts (local hosts only),
                           cli.ts (migrate + seed; built into dist-seed/ so it never deletes a running backend's dist/)
-  catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository
+  catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository (also listAll/getOffer for admin)
+  admin/                  @Roles('admin'): POST/GET /admin/offers, PATCH /admin/offers/:id, POST :id/pause|resume, GET :id/stock;
+                          admin.repository.ts writes offers (insert only if the game exists, paused_at, limit/TTL); units via inventory
   inventory/              state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (catalog reads it);
                           reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
-                          (lockHolder, reserveUnits, diagnose, stockCounts)
+                          (lockHolder, reserveUnits, diagnose, stockCounts, createUnits)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),

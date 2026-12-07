@@ -1,7 +1,7 @@
 # DropVault — Decisions
 
 Each decision: options considered, the choice, and what it costs. Code references are under `apps/backend/src/`.
-Sections for webhook handling, late payment, caching, data stores, KPIs and the AI workflow are added with the code they describe.
+Sections for webhook handling, late payment, caching, data stores, the remaining KPIs and the AI workflow are added with the code they describe.
 
 ## 1. Inventory model
 
@@ -55,3 +55,29 @@ Sections for webhook handling, late payment, caching, data stores, KPIs and the 
 - Drop state is derived the same way (`ended` > `sold_out` > `live` > `upcoming`, never stored): a `sold_out` drop shows `live` again as soon as holds lapse, before any sweeper runs. `paused` is a flag on the state, not a fifth state.
 - `GET /reservations/:id` shows `expired` for a `held` row whose `expires_at` has passed, before any sweeper runs. A lapsed hold also stops counting toward the player's limit.
 - Numbered reservations store the serials actually reserved in `requested_serials`, so the reservation still shows them after its units went to another player.
+
+## Back-office capability: kill switch
+
+**Options**
+- **Pause / kill switch:** the publisher stops a drop at once (wrong price, abuse, a bug) without ending it or touching stock.
+- Others considered: bulk stock top-up, scheduled re-open, per-region limits. Each is useful, none stops harm in progress.
+
+**Choice: pause / resume** (`POST /admin/offers/:id/pause|resume`, admin role checked in the API). Pause stamps `offers.paused_at` from the injected clock; resume clears it. Both are idempotent: a second pause keeps the first stamp, resuming a running drop changes nothing.
+
+- Takes effect on the **next reserve statement**: the reserve `WHERE` requires `paused_at IS NULL` and reads the offer row on every request. Nothing caches it, so there is no propagation delay to wait out.
+- Existing holds stay: their units remain reserved and the player can still pay on time. A late payment on a paused drop is refunded (design spec §7.3; lands with checkout, Task 9).
+- `paused` is a flag next to the derived state (`live` + paused), not a fifth state, so the catalog and stock views keep one state model.
+- The same back office edits `perPlayerLimit` and `reservationTtlSeconds` (`PATCH /admin/offers/:id`). Reserve reads both per request, so a change applies to the next reserve only: existing holds keep their `expires_at` (holds are never extended or shortened), and a limit lowered below what a player already holds keeps those units and refuses that player more until they are under it.
+- A drop is created with all its unit rows in one transaction (`POST /admin/offers`), so a drop never exists without its stock.
+
+**Trade-off:** pause does not cancel holds already made, so up to `stock` units can still sell after the switch. Cancelling holds would need a refund path for payments already in flight; holding the line at "no new reserves" keeps one write and no money movement.
+
+## Own KPI: time-to-halt
+
+**Metric:** once `POST /admin/offers/:id/pause` has returned 200, **0** reserve requests that start afterwards succeed. Target: 0, always.
+
+**How it holds:** the pause commits before the 200 is sent; every reserve statement that starts later takes a fresh READ COMMITTED snapshot and sees `paused_at`. Proven by `test/integration/admin-offers.test.ts` ("KPI time-to-halt"): 50 parallel reserves by 50 different players, fired after the pause returned, give 0 × 201 and 50 × 409 `PAUSED`. Removing `paused_at IS NULL` from the reserve statement fails that test (checked by hand).
+
+**Accepted window:** a reserve statement already running when the pause commits may still finish and succeed. That window is one statement long (milliseconds). Closing it would need `FOR SHARE` on the offer row in every reserve, which serialises reserves against admin writes on the hottest row of a live drop; not worth it for a window shorter than any human reaction.
+
+**UI half (estimate):** the back-office and drop pages show "Paused" within one poll interval (≤ 2 s). Marked `estimate` until the frontend (Tasks 15, 17) exists and it is measured.
