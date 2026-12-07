@@ -5,14 +5,46 @@ paths:
 
 # apps/payment-mock
 
-Status: not created yet (plan Task 8). Replace this section with the real layout and commands when it lands.
+Stand-in payment provider: Fastify, in-memory state (a restart forgets payments), port 4000. Conventions: the `nestjs-backend-conventions` skill (its webhook and secrets rules apply here too).
 
-Conventions: the `nestjs-backend-conventions` skill (its webhook and secrets rules apply here too).
+## Layout
 
-## Stack (planned)
+```
+src/
+  env.ts       zod-parsed env; the only reader of process.env
+  store.ts     PaymentStore (Map); ids `pay_` + 16 random bytes base64url
+  deliver.ts   Deliverer: builds WebhookPayload, serialises once, signs at each send, retries 1/2/4/8 s (5 tries)
+  pages.ts     pay page HTML (plain, escaped; not part of the design system)
+  server.ts    buildServer({ env, fetch?, sleep?, now?, logger? }) → { app, idle() }; all routes
+  main.ts      loads env, listens on 0.0.0.0:PORT
+test/mock.test.ts  app.inject + a local Fastify receiver; fake sleep/now, so no real waiting
+```
 
-- Fastify, in-memory state; port 4000.
-- Signs webhooks with HMAC-SHA256 using `@dropvault/contracts/server`: header `X-Signature: t=<unix>,v1=<hex HMAC(secret, t + "." + rawBody)>`. The secret is the backend's `WEBHOOK_SECRET`.
-- Backend → mock calls are authenticated with `PAYMENT_MOCK_API_KEY`.
-- Pay page with Succeed / Fail / Slow; stable `event_id` per (payment, type); retries until 2xx.
-- Control API for demos and proof tests: deliver duplicates, delayed or out-of-order events; refunds keyed by `providerPaymentId` (a repeat is a no-op).
+## HTTP
+
+Server-to-server routes need `X-Api-Key: PAYMENT_MOCK_API_KEY` (else 401 `UNAUTHENTICATED`); `/pay/*` is for the browser.
+
+| Route | Result |
+|---|---|
+| `POST /payments {orderId, amountCents, returnUrl, webhookUrl}` (key) | 201 `{ providerPaymentId, payUrl }`; URLs must be http(s) |
+| `GET /pay/:id` | HTML: Succeed / Fail / Slow |
+| `POST /pay/:id/{succeed,fail,slow}` | 303 to `returnUrl`. The first click decides and schedules one webhook (slow: after `SLOW_DELAY_MS`); later clicks only redirect |
+| `POST /payments/:id/deliver {type, times? 1..10, delayMs? 0..600000}` (key) | 202; sends `times` deliveries of that event in call order, whatever the recorded outcome (duplicates, late, `failed` after `succeeded`) |
+| `POST /refunds {providerPaymentId}` (key) | 200 `{ refunded: true, alreadyRefunded }`; a repeat is a no-op |
+
+Errors: `{ error: { code, message } }`; unknown payment → 404 `NOT_FOUND`, bad body → 400 `VALIDATION`.
+
+Webhooks: `eventId = "<providerPaymentId>:<type>"`, header `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(WEBHOOK_SECRET, t + "." + body)>` from `@dropvault/contracts/server`. `occurredAt` and `t` use the real clock: the mock is the external provider, not inventory code.
+
+## Env (`.env.example`)
+
+`PORT` 4000, `PUBLIC_URL` (base of `payUrl`), `WEBHOOK_SECRET` (= backend's), `PAYMENT_MOCK_API_KEY` (= backend's), `SLOW_DELAY_MS` 30000. Secrets default to `dev-only-change-me`.
+
+## Commands
+
+```
+pnpm --filter payment-mock dev          tsx watch on src (contracts read from source)
+pnpm --filter payment-mock build        tsc → dist (build contracts first: pnpm -r build)
+pnpm --filter payment-mock start        node dist/main.js
+pnpm vitest run apps/payment-mock       tests
+```
