@@ -4,9 +4,11 @@ import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from '../../src/config/env.js';
 import { sha256Hex } from '../../src/common/ids.js';
+import { RefundService } from '../../src/payments/refund.service.js';
 import { InventoryRepository } from '../../src/inventory/inventory.repository.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 import { createPlayer } from '../helpers/factories.js';
+import request from 'supertest';
 import { checkoutAgain, paidReservation, postWebhook, webhookBody } from '../helpers/webhook.js';
 
 const TTL_MS = 420_000;
@@ -185,5 +187,110 @@ describe('POST /webhooks/payment', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(claim.token_hash).not.toBe(token);
     expect(sha256Hex(token)).toBe(claim.token_hash);
+  });
+
+  describe('late payment (reservation lapsed before succeeded)', () => {
+    const lapse = () => t.clock.advance(TTL_MS + 1000);
+    /** Another player reserves (and optionally pays for) units of the same offer. */
+    async function rival(offerId: string, body: { qty?: number; serials?: number[] }, pay = false) {
+      const b = await createPlayer(t);
+      const res = await request(t.app.getHttpServer())
+        .post('/reservations')
+        .set('cookie', b.cookie)
+        .send({ offerId, ...body });
+      expect(res.status).toBe(201);
+      if (pay) {
+        const p = await checkoutAgain(t, b.cookie, res.body.reservationId);
+        expect((await postWebhook(t, p)).body.outcome).toBe('applied');
+      }
+      return res.body.reservationId as string;
+    }
+    const refundsOf = (pid: string) => t.provider.refunds.filter((r) => r === pid).length;
+
+    it('units untouched → applied, order confirmed', async () => {
+      const { offerId, orderId, payment: p } = await paidReservation(t, { qty: 2 });
+      lapse();
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('applied');
+      expect((await order(orderId)).status).toBe('confirmed');
+      expect((await stock(offerId)).sold).toBe(2);
+    });
+
+    it('pooled, units taken but stock left → late_fulfilled; the rival keeps its units', async () => {
+      const { offerId, orderId, payment: p } = await paidReservation(t, { qty: 2 });
+      lapse();
+      const rivalRid = await rival(offerId, { qty: 2 });
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('late_fulfilled');
+
+      expect((await order(orderId)).status).toBe('confirmed');
+      const sold = await rows<{ n: number }>(sql`select count(*)::int as n from units where order_id = ${orderId} and status = 'sold'`);
+      expect(sold[0]!.n).toBe(2);
+      const rivals = await rows<{ status: string }>(sql`select status from units where reservation_id = ${rivalRid}`);
+      expect(rivals.map((u) => u.status)).toEqual(['reserved', 'reserved']);
+      expect(await stock(offerId)).toEqual({ available: 1, reserved: 2, sold: 2 });
+    });
+
+    it('last unit sold to someone else → late_refunded, refunded once, sold count unchanged', async () => {
+      const { offerId, orderId, payment: p } = await paidReservation(t, { qty: 1, offer: { stockTotal: 1 } });
+      lapse();
+      await rival(offerId, { qty: 1 }, true);
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('late_refunded');
+
+      expect((await order(orderId)).status).toBe('refunded');
+      expect((await payment(p.providerPaymentId)).status).toBe('refunded');
+      expect(refundsOf(p.providerPaymentId)).toBe(1);
+      expect(await stock(offerId)).toEqual({ available: 0, reserved: 0, sold: 1 });
+    });
+
+    it('numbered, serial taken → late_refunded even though other serials are free', async () => {
+      const { offerId, orderId, payment: p } = await paidReservation(t, { serials: [3], offer: { stockType: 'numbered' } });
+      lapse();
+      await rival(offerId, { serials: [3] });
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('late_refunded');
+      expect((await order(orderId)).status).toBe('refunded');
+      expect((await stock(offerId)).sold).toBe(0);
+    });
+
+    it('after ends_at → late_refunded although a unit is free', async () => {
+      const endsAt = new Date(t.clock.now().getTime() + TTL_MS + 60_000);
+      const { offerId, orderId, payment: p } = await paidReservation(t, { qty: 2, offer: { stockTotal: 3, endsAt } });
+      lapse();
+      await rival(offerId, { qty: 2 });
+      t.clock.advance(120_000);
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('late_refunded');
+      expect((await order(orderId)).status).toBe('refunded');
+    });
+
+    it('while paused → late_refunded although a unit is free', async () => {
+      const { offerId, orderId, payment: p } = await paidReservation(t, { qty: 2, offer: { stockTotal: 3 } });
+      lapse();
+      await rival(offerId, { qty: 2 });
+      await t.db.execute(sql`update offers set paused_at = ${t.clock.now()} where id = ${offerId}`);
+
+      expect((await postWebhook(t, p)).body.outcome).toBe('late_refunded');
+      expect((await order(orderId)).status).toBe('refunded');
+    });
+
+    it('refund provider down → still 200 late_refunded, refund_pending; a later flush refunds exactly once', async () => {
+      const { offerId, payment: p } = await paidReservation(t, { qty: 1, offer: { stockTotal: 1 } });
+      lapse();
+      await rival(offerId, { qty: 1 }, true);
+      t.provider.failRefunds = 1;
+
+      const res = await postWebhook(t, p);
+      expect(res.status).toBe(200);
+      expect(res.body.outcome).toBe('late_refunded');
+      expect((await payment(p.providerPaymentId)).status).toBe('refund_pending');
+
+      const refunds = t.app.get(RefundService);
+      expect(await refunds.flushPending()).toBe(1);
+      expect(await refunds.flushPending()).toBe(0);
+      expect((await payment(p.providerPaymentId)).status).toBe('refunded');
+      expect(refundsOf(p.providerPaymentId)).toBe(1);
+    });
   });
 });

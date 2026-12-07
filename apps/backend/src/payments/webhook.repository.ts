@@ -130,6 +130,21 @@ export class WebhookRepository {
     await tx.execute(sql`update orders set status = 'refunded' where id = ${orderId} and status <> 'confirmed'`);
   }
 
+  /**
+   * The reservation a late pooled payment reserves its missing units under (units.reservation_id is an immediate FK).
+   * Born 'converted': its units are sold in the same transaction, it is never held.
+   */
+  async insertLateReservation(
+    tx: Tx,
+    r: { offerId: string; buyerId: string; holderId: string; qty: number; now: Date },
+  ): Promise<string> {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      insert into reservations (offer_id, buyer_id, holder_id, qty, status, expires_at, created_at)
+      values (${r.offerId}, ${r.buyerId}, ${r.holderId}, ${r.qty}::int, 'converted', ${r.now}, ${r.now})
+      returning id`);
+    return rows[0]!.id;
+  }
+
   async insertGiftClaim(tx: Tx, g: { orderId: string; recipientId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
     await tx.execute(sql`
       insert into gift_claims (order_id, recipient_id, token_hash, expires_at)
