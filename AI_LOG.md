@@ -229,8 +229,26 @@ fix small issues
 ```
 → Claude played back its reading (frontend and payment-mock do not exist yet, so the hooks cover them through the Vitest projects glob; a PostToolUse hook only queues edited files and a Stop hook tests them) and asked whether "changed files only" belongs to pre-commit or pre-push.
 
+## Session 2 (continued) — 2026-12-07 · Project rules
+
+### 2.5 · 17:33 UTC
+```text
+реорганізуй @CLAUDE.md та винеси інформацію про backend/frontend/packages/payment у Claude Rules
+```
+→ Workspace facts (stack, layout, commands, env) moved from CLAUDE.md into path-scoped `.claude/rules/{backend,contracts,payment-mock,frontend}.md`; CLAUDE.md keeps status, a repository map, the toolchain, invariants and working rules; `maintaining-docs` and `check-docs.sh` now treat `.claude/rules/` as part of the doc set.
+
+## Session 4 (continued) — 2026-12-07 · Test automation hooks
+
 ### 4.7 · 17:35 UTC
 ```text
 A)
 ```
 → husky with pre-commit = `vitest related` on staged files and pre-push = typecheck + lint + full suite; Claude Code PostToolUse queue + Stop hook that runs related tests and blocks on failure (max 3 times); shared `scripts/test-related.mjs`; Postgres hint in the test global setup.
+
+## Session 2 (continued) — 2026-12-07 · Project rules
+
+### 2.6 · 17:39 UTC
+```text
+commit
+```
+→ Committed the rules reorganization and this log update as two commits on `develop` and pushed.
