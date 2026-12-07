@@ -500,3 +500,37 @@ fix minor issues
 - `RESERVATION_TTL_SECONDS` is now held to the admin API's 60..3600 s, using bounds shared from contracts. Out of range, the server refuses to start.
 - The comments on `StockView.available` and `OfferSummary.available` now say the count ignores state (an ended or paused drop can show stock that a reserve cannot take).
 - A year 0000 or 9999 in the catalog's opens-range filter answers 200. There was no bug, because the filter stores nothing; a regression test pins it.
+
+### 9.5 · 21:03 UTC
+```text
+так, закрий
+```
+→ ("Yes, close it.") Closed issue #7 with a summary of what was delivered.
+
+## Session 10 — 2026-12-07 · Task 8: payment-mock service
+
+### 10.1 · 21:04 UTC
+```text
+/brainstorming Виконай "Task #8", оновлюй статус задачі в процесі виконання
+```
+→ ("Do Task #8, keep the task status updated as you go.") Read issue #8, the plan, spec §7.2/§7.4, the contracts package and the backend env. Pointed out that compose has only Postgres, so a containerised mock cannot reach a backend on the host until Task 12. Proposed one approach with Claude's calls:
+- a Fastify app factory with injected `fetch`, `sleep` and clock, so tests never wait real seconds;
+- the pay page decides once; duplicates and out-of-order events come only from the control route;
+- no persistence and no signature max-age.
+
+### 10.2 · 21:05 UTC
+```text
+approve
+```
+→ Wrote the short design (local `.claude/specs/`) and a 3-task plan with five review-focus cases: malformed `X-Signature` headers, a second pay-page click, a receiver that is down and then up, unknown payment ids, and bad control bodies.
+
+### 10.3 · 21:07 UTC
+```text
+native
+```
+→ Chose inline execution. Implemented test-first, ticking issue #8 as steps completed:
+- contracts: `WebhookPayload`, `webhookEventId`, and `signWebhook`/`verifyWebhookSignature` behind a node-only `@dropvault/contracts/server` entry. Giving contracts node types needed a guard, so a test now fails if a browser-safe module uses Node imports or globals (mutation-checked).
+- `apps/payment-mock`: routes, api key, pay page, signed retries (1/2/4/8 s, 5 tries), idempotent refunds. A real local receiver and a fake clock in tests; two mutations (no decide-once guard, a sixth try) each fail the suite.
+- a Dockerfile and a compose service, checked with curl (401 without key, 201 with it).
+
+A fresh Opus reviewer found no Critical issues and one Important: `POST /pay/:id/constructor` hit an inherited object property, locked the payment and sent a webhook without a type. Claude re-graded one Minor to Important: two `/deliver` calls sent back to back could overtake each other, which would make the "succeeded ×3, then late failed" proof test flaky. Both are fixed test-first (per-payment delivery queue; own-key action lookup). Five minors are deferred (415/413 mapped to 400, gaps in the browser-safe guard, compose `PUBLIC_URL` vs port and no healthcheck, refunds accepted in any payment state, single-stage Dockerfile).
