@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '.claude/**', '.omc/**', '.history/**', '.superpowers/**'],
+    ignores: ['**/node_modules/**', '**/dist/**', '**/dist-seed/**', '**/coverage/**', '.claude/**', '.omc/**', '.history/**', '.superpowers/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

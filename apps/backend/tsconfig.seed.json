@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // The seed builds into its own folder so it never deletes dist/ under a running backend.
+    "outDir": "dist-seed"
+  }
+}
