@@ -16,12 +16,14 @@ src/
   reservations.ts  ReserveRequest (zod: exactly one of qty/serials), ReserveResponse, ReservationView
   catalog.ts    OfferListQuery (zod over query strings: prices in major units ≤ 2 dp, ISO instants with offset, strict), Game, OfferSummary, OfferDetail, OfferPage, UnitCell
   admin.ts      CreateOfferRequest, UpdateOfferRequest (zod: strict, endsAt > opensAt, at least one field), StockView
+  webhook.ts    WebhookPayload (zod, strict), webhookEventId(providerPaymentId, type) = "<id>:<type>"
+  server/       node-only entry `@dropvault/contracts/server`: signWebhook, verifyWebhookSignature (HMAC-SHA256, timingSafeEqual, no max-age)
   instant.ts    shared ISO-instant-with-offset parser (internal, not re-exported)
   errors.ts     ErrorCode union, ApiError type
   index.ts      browser-safe entry: nothing that imports node:* goes here
 ```
 
-Planned (Task 8): `src/server/signature.ts` behind a separate `@dropvault/contracts/server` entry (node:crypto webhook signing), so the frontend bundle never pulls it in.
+Only `src/server/` may use Node APIs: the tsconfig carries node types for it, and `browser-safe.test.ts` fails if a root module imports `node:*` or uses `Buffer`/`process`. The frontend imports only the root entry.
 
 ## Resolution: source vs dist
 
