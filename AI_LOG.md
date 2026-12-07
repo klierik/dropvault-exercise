@@ -534,3 +534,15 @@ native
 - a Dockerfile and a compose service, checked with curl (401 without key, 201 with it).
 
 A fresh Opus reviewer found no Critical issues and one Important: `POST /pay/:id/constructor` hit an inherited object property, locked the payment and sent a webhook without a type. Claude re-graded one Minor to Important: two `/deliver` calls sent back to back could overtake each other, which would make the "succeeded ×3, then late failed" proof test flaky. Both are fixed test-first (per-payment delivery queue; own-key action lookup). Five minors are deferred (415/413 mapped to 400, gaps in the browser-safe guard, compose `PUBLIC_URL` vs port and no healthcheck, refunds accepted in any payment state, single-stage Dockerfile).
+
+### 10.4 · 21:21 UTC
+```text
+fix minor issues
+```
+→ Fixed all five deferred review minors, test-first where there was code:
+- Refunds: `POST /refunds` now answers 409 `NOT_PAID` unless a `payment.succeeded` was scheduled for the payment, through the pay page or `/deliver`. Requiring a pay-page "succeeded" outcome instead would have broken Task 9's tests, which pay through `/deliver`.
+- 413 and 415 errors keep their status, with provider-only codes kept out of the backend's `ERROR_CODES`. Claude's first 415 test was wrong: it posted `text/plain`, which Fastify parses natively, so the server correctly answered 400. Claude caught it from the failing run and switched the test to `application/xml`.
+- The browser-safe guard now scans nested folders, every import form and Node's builtin list, and refuses imports from `server/`. Three mutations each fail it.
+- `GET /health` was added, with a compose healthcheck.
+- `PUBLIC_URL` now follows `PAYMENT_MOCK_PORT`.
+- The image is now two-stage: the runtime has production dependencies only. Checked in the container that it has no typescript, tsx or vitest and reports healthy.
