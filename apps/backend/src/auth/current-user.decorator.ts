@@ -10,3 +10,8 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
   if (!user) throw new Error('CurrentUser used on a @Public() route');
   return user;
 });
+
+/** The session user on a @Public() route, or null for an anonymous (or invalid-cookie) visitor. */
+export const OptionalUser = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): AuthUser | null => ctx.switchToHttp().getRequest<AuthedRequest>().user ?? null,
+);

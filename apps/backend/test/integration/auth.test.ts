@@ -2,8 +2,11 @@ import { Controller, Get } from '@nestjs/common';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Roles } from '../../src/auth/roles.decorator.js';
+import { type AuthUser, SESSION_TTL_SECONDS } from '../../src/auth/token.js';
+import { OptionalUser } from '../../src/auth/current-user.decorator.js';
+import { Public, Roles } from '../../src/auth/roles.decorator.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
+import { createPlayer } from '../helpers/factories.js';
 import { insertUser, loginAs } from '../helpers/login.js';
 
 // Stand-in for the real admin route (Task 7): proves @Roles('admin') is enforced by the API.
@@ -13,6 +16,16 @@ class StubAdminController {
   @Get()
   list(): unknown[] {
     return [];
+  }
+}
+
+// A public route that reports the optional viewer, standing in for the catalog's unit grid.
+@Controller('__whoami')
+class WhoAmIController {
+  @Public() // test probe: must answer without a session
+  @Get()
+  who(@OptionalUser() user: AuthUser | null): { id: string | null } {
+    return { id: user?.id ?? null };
   }
 }
 
@@ -134,5 +147,43 @@ describe('auth', () => {
     const res = await http().get('/nope');
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+});
+
+describe('optional viewer on public routes', () => {
+  let t: TestApp;
+  const who = (cookie?: string) => {
+    const r = request(t.app.getHttpServer()).get('/__whoami');
+    return cookie ? r.set('cookie', cookie) : r;
+  };
+
+  beforeAll(async () => {
+    t = await bootTestApp({ extraControllers: [WhoAmIController] });
+  });
+  afterAll(() => t?.close());
+
+  it('is null without a cookie', async () => {
+    const res = await who();
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: null });
+  });
+
+  it('is the session user with a valid cookie', async () => {
+    const p = await createPlayer(t);
+    expect((await who(p.cookie)).body).toEqual({ id: p.id });
+  });
+
+  it('is null, not 401, with a garbage cookie', async () => {
+    const res = await who('dv_session=garbage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: null });
+  });
+
+  it('is null, not 401, with an expired cookie', async () => {
+    const p = await createPlayer(t);
+    t.clock.advance((SESSION_TTL_SECONDS + 1) * 1000);
+    const res = await who(p.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: null });
   });
 });
