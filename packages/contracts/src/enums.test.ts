@@ -6,11 +6,15 @@ import {
   PAYMENT_STATUSES,
   STOCK_TYPES,
   UNIT_CELL_STATES,
+  USER_ROLES,
   WEBHOOK_OUTCOMES,
   WEBHOOK_TYPES,
 } from './enums.js';
 
 describe('enums', () => {
+  it('USER_ROLES', () => {
+    expect(USER_ROLES).toEqual(['player', 'admin']);
+  });
   it('CATEGORIES', () => {
     expect(CATEGORIES).toEqual(['currency_pack', 'skin', 'bundle', 'battle_pass']);
   });

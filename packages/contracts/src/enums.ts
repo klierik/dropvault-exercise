@@ -35,3 +35,6 @@ export const WEBHOOK_OUTCOMES = [
   'rejected',
 ] as const;
 export type WebhookOutcome = (typeof WEBHOOK_OUTCOMES)[number];
+
+export const USER_ROLES = ['player', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];

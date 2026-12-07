@@ -5,13 +5,14 @@ paths:
 
 # packages/contracts (`@dropvault/contracts`)
 
-zod schemas and TS types shared by backend, frontend, payment-mock and tests. Conventions: the `nestjs-backend-conventions` skill.
+zod schemas (zod is a runtime dependency here) and TS types shared by backend, frontend, payment-mock and tests. Conventions: the `nestjs-backend-conventions` skill.
 
 ## Layout
 
 ```
 src/
-  enums.ts      readonly tuples + union types (DropState, UnitCellState, OrderStatus, PaymentStatus, …)
+  enums.ts      readonly tuples + union types (DropState, UnitCellState, OrderStatus, PaymentStatus, UserRole, …)
+  auth.ts       LoginRequest (zod), SessionUser
   errors.ts     ErrorCode union, ApiError type
   index.ts      browser-safe entry: nothing that imports node:* goes here
 ```

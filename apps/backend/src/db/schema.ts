@@ -3,6 +3,7 @@ import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
   STOCK_TYPES,
+  USER_ROLES,
   WEBHOOK_OUTCOMES,
 } from '@dropvault/contracts';
 import { sql } from 'drizzle-orm';
@@ -24,7 +25,7 @@ import {
 // Design spec §5.2. Timestamps carry no SQL defaults: time always comes from the injected clock.
 const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
-export const userRole = pgEnum('user_role', ['player', 'admin']);
+export const userRole = pgEnum('user_role', USER_ROLES);
 export const category = pgEnum('category', CATEGORIES);
 export const stockType = pgEnum('stock_type', STOCK_TYPES);
 export const unitStatus = pgEnum('unit_status', ['free', 'reserved', 'sold']);

@@ -23,7 +23,7 @@ src/            main.ts, app.module.ts, health.controller.ts
   config/env.ts           zod-parsed env; every variable has a dev default
   clock/clock.ts          CLOCK token, SystemClock, ControllableClock
   db/                     schema.ts, db.module.ts, migrate.ts, migrations/ (generated, never hand-edit an applied one)
-  common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts
+  common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION)
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
