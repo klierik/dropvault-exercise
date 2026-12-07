@@ -71,6 +71,19 @@ export class InventoryRepository {
     return 'INSUFFICIENT_STOCK';
   }
 
+  /**
+   * Sells every unit still tagged with this reservation (design spec §7.3). No expiry condition on purpose: a unit
+   * still carrying our reservation id was not taken by anyone, so selling it is right even after it lapsed. A
+   * competing reserver that locked the row first has re-tagged it, and Postgres' re-check after the lock excludes it.
+   */
+  async sellHeld(tx: Tx, p: { reservationId: string; orderId: string }): Promise<number[]> {
+    const { rows } = await tx.execute<{ serial: number }>(sql`
+      update units set status = 'sold', order_id = ${p.orderId}
+      where reservation_id = ${p.reservationId} and status = 'reserved'
+      returning serial`);
+    return rows.map((r) => r.serial).sort((a, b) => a - b);
+  }
+
   /** One free unit per serial 1..stockTotal, for a new offer (same transaction as the offer row). */
   async createUnits(tx: Tx, offerId: string, stockTotal: number): Promise<number> {
     const r = await tx.execute(
