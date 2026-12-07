@@ -345,3 +345,53 @@ go ahead
 resolve minor issues
 ```
 → Fixed the five deferred review minors, each test-first, in separate commits. Reseed test now leaves a full purchase trail (mutation-checked: excluding `webhook_events` from the truncate turns it red). Titles are unique per game with roman editions. The seed refuses a non-local `DATABASE_URL` unless `SEED_ALLOW_REMOTE=true`. It builds into `dist-seed/`, so it no longer deletes a running backend's `dist/` (reproduced with a marker file). Documented restarting a controllable-clock backend after reseeding.
+
+### 6.7 · 18:20 UTC
+```text
+note it on Task 11
+```
+→ Posted a plan-change comment on issue #11 (Task 11): add `POST /__test/seed` that reseeds relative to the server's controlled clock, with a test, because a wall-clock reseed puts demo drops in a controllable backend's past.
+
+## Session 7 — 2026-12-07 · Issue #5: inventory core, reserve
+
+### 7.1 · 18:20 UTC
+```text
+/brainstorming Task #5
+```
+→ Claude read issue #5, the plan and spec §6, and found that the plan inserts units before their `reservations` row (an immediate FK would fail), that the pool still had the default size 10, and a conflict: Review Focus 1 says `NOT_OPEN`/`ENDED` are 400, Task 5 says 409. Asked which status to use, recommending 409.
+
+### 7.2 · 18:24 UTC
+```text
+409 for NOT_OPEN/ENDED, 400 only for validation
+```
+→ Recorded the decision (Review Focus 1 in the plan and issue #1 to be corrected) and laid out the approach: per-holder advisory lock as its own statement plus one `FOR UPDATE SKIP LOCKED` find-and-reserve, with counter column, `SERIALIZABLE` + retry and lock-inside-the-statement ruled out.
+
+### 7.3 · 18:24 UTC
+```text
+переклади
+```
+→ Translated the approach message into Ukrainian.
+
+### 7.4 · 18:26 UTC
+```text
+ні, заперечень немає, давай дизайн
+```
+→ Wrote the short design (`.claude/specs/2026-12-07-task5-reserve-design.md`, local): flow, error mapping, and Claude's calls, among them "only players reserve, admin gets 403".
+
+### 7.5 · 18:29 UTC
+```text
+1) будь хто може резервувати, враховуючи адміна. чому ти запропонував адміну 403?
+```
+→ Claude explained the 403 came from spec §5.1 listing reserve under the Player role only, then changed the design: any logged-in user reserves, and any user can receive a gift.
+
+### 7.6 · 18:30 UTC
+```text
+так, затверджую, давай план
+```
+→ Design approved; wrote the three-task plan (contracts + factories + pool 30; reserve and read endpoints with behaviour tests; concurrency proofs + DECISIONS.md) with five extra Review Focus cases.
+
+### 7.7 · 18:33 UTC
+```text
+так, Native, починай
+```
+→ Implemented the plan in this session, test-first: contracts, factories, `POST /reservations` and `GET /reservations/:id`, 4 parallel-HTTP proofs (each checked to fail when the advisory lock or `SKIP LOCKED` is removed), DECISIONS.md decisions 1–3. A fresh Opus reviewer found that gift refusals leaked whether a recipient account exists and how many units it holds (unknown email answered `GIFT_NOT_ALLOWED` where a known one got `ENDED`/`SOLD_OUT`); fixed test-first and corrected two DECISIONS sentences. Two minors deferred.
