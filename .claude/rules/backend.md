@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 2 of 18 done — env, clock, schema, migrations, error body, `/health`. Not in compose yet; seed arrives with Task 4.
+Status: Task 3 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles. Not in compose yet; seed arrives with Task 4.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
@@ -23,11 +23,13 @@ src/            main.ts, app.module.ts, health.controller.ts
   config/env.ts           zod-parsed env; every variable has a dev default
   clock/clock.ts          CLOCK token, SystemClock, ControllableClock
   db/                     schema.ts, db.module.ts, migrate.ts, migrations/ (generated, never hand-edit an applied one)
+  auth/                   POST /auth/login|logout, GET /me; cookie dv_session (JWT HS256, 12 h, iat/exp from CLOCK);
+                          global JwtGuard + @Public(), RolesGuard + @Roles('admin'), @CurrentUser(); password.ts (bcrypt)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION)
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
-  helpers/
+  helpers/                app.ts bootTestApp({ extraControllers? }), login.ts insertUser + loginAs
 ```
 
 ## Commands (from the repo root)

@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getTableName, sql } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -24,8 +24,13 @@ const tableNames = (Object.values(schema) as unknown[])
 
 let migrated: Promise<void> | undefined;
 
+export interface BootOptions {
+  /** Test-only controllers (e.g. a stub admin route), so fakes never ship in AppModule. */
+  extraControllers?: Type[];
+}
+
 /** Nest app on the test database with a ControllableClock; every call starts from empty tables. */
-export async function bootTestApp(): Promise<TestApp> {
+export async function bootTestApp(opts: BootOptions = {}): Promise<TestApp> {
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL_TEST });
   try {
     const db = createDb(pool);
@@ -34,7 +39,7 @@ export async function bootTestApp(): Promise<TestApp> {
     await db.execute(sql.raw(`truncate ${tableNames.join(', ')} restart identity cascade`));
 
     const clock = new ControllableClock();
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: opts.extraControllers ?? [] })
       .overrideProvider(CLOCK)
       .useValue(clock)
       .overrideProvider(PG_POOL)

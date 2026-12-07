@@ -1,5 +1,6 @@
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.js';
 import { ClockModule } from './clock/clock.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { ServerNowMiddleware } from './common/server-now.middleware.js';
@@ -7,7 +8,7 @@ import { DbModule } from './db/db.module.js';
 import { HealthController } from './health.controller.js';
 
 @Module({
-  imports: [ClockModule, DbModule],
+  imports: [ClockModule, DbModule, AuthModule],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })
