@@ -1,8 +1,8 @@
-import type { UserRole } from '@dropvault/contracts';
+import type { Category, UserRole } from '@dropvault/contracts';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from '../../src/auth/password.js';
 import { SESSION_COOKIE, signSession } from '../../src/auth/token.js';
-import type { Db } from '../../src/db/db.module.js';
+import type { Db, Tx } from '../../src/db/db.module.js';
 import { games, offers, users } from '../../src/db/schema.js';
 import type { TestApp } from './app.js';
 import { DEMO_PASSWORD } from './login.js';
@@ -17,25 +17,36 @@ export interface OfferOverrides {
   reservationTtlSeconds: number;
   title: string;
   priceCents: number;
+  /** Existing game; omitted → a fresh game per offer. */
+  gameId: string;
+  category: Category;
+  description: string;
 }
 
 let seq = 0;
 const next = () => ++seq;
 
-/** Inserts a game, an offer and its unit rows (serial 1..stockTotal) in one transaction. Live by default. */
+/** Inserts a game with a unique slug. */
+export async function createGame(db: Db | Tx, name = `Game ${next()}`): Promise<{ id: string }> {
+  const [game] = await db
+    .insert(games)
+    .values({ name, slug: `game-${next()}-${Math.random().toString(36).slice(2, 8)}` })
+    .returning({ id: games.id });
+  return game!;
+}
+
+/** Inserts an offer (and a game unless `gameId` is given) and its unit rows (serial 1..stockTotal) in one transaction. Live by default. */
 export async function createOffer(db: Db, now: Date, o: Partial<OfferOverrides> = {}): Promise<{ id: string }> {
   const n = next();
   return db.transaction(async (tx) => {
-    const [game] = await tx
-      .insert(games)
-      .values({ name: `Game ${n}`, slug: `game-${n}-${Math.random().toString(36).slice(2, 8)}` })
-      .returning({ id: games.id });
+    const gameId = o.gameId ?? (await createGame(tx, `Game ${n}`)).id;
     const [offer] = await tx
       .insert(offers)
       .values({
-        gameId: game!.id,
+        gameId,
         title: o.title ?? `Offer ${n}`,
-        category: 'skin',
+        category: o.category ?? 'skin',
+        description: o.description ?? '',
         priceCents: o.priceCents ?? 499,
         stockType: o.stockType ?? 'pooled',
         stockTotal: o.stockTotal ?? 5,
