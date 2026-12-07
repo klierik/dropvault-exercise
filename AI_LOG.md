@@ -210,3 +210,9 @@ Native
 native
 ```
 → Inline execution of the plan with TDD: contracts `dist`, NestJS 12 backend, Drizzle schema and migration, error filter, `X-Server-Now`, `/health`, `bootTestApp`. A fresh reviewer subagent found that 5xx errors were reported as `VALIDATION` with their message; fixed test-first.
+
+### 4.5 · 17:29 UTC
+```text
+fix small issues
+```
+→ Fixed the five minor review findings test-first: `units_status_consistent` CHECK and no hard-coded TTL default (migration 0001), `bootTestApp` closes its pool on failure, `afterAll` tolerates a failed boot, `.js` imports in contracts tests.
