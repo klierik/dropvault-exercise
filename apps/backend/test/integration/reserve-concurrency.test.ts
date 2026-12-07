@@ -50,19 +50,19 @@ describe('reserve under parallel requests', () => {
     expect(await count(sql`select count(*) as n from reservations where offer_id = ${id}`)).toBe(1);
   });
 
-  it('one player firing 20 requests at limit 2 gets at most 2 units', async () => {
+  // Invariant: at most 2. With 50 free units and single-unit requests the correct result is exactly 2, so the test
+  // also catches a limit that refuses too early (off by one, false negative under contention).
+  it('one player firing 20 requests at limit 2 gets exactly 2 units', async () => {
     const { id } = await createOffer(t.db, t.clock.now(), { stockTotal: 50, perPlayerLimit: 2 });
     const [p] = await players(1);
 
     const res = await Promise.all(Array.from({ length: 20 }, () => reserve(p!.cookie, { offerId: id, qty: 1 })));
 
-    const wins = res.filter((r) => r.status === 201).length;
-    expect(wins).toBeLessThanOrEqual(2);
+    expect(res.filter((r) => r.status === 201)).toHaveLength(2);
     const held = await count(
       sql`select count(*) as n from units where offer_id = ${id} and holder_id = ${p!.id} and status = 'reserved'`,
     );
-    expect(held).toBe(wins);
-    expect(held).toBeLessThanOrEqual(2);
+    expect(held).toBe(2);
   });
 
   it('two buyers gifting one recipient at limit 1: exactly 1 gift', async () => {
