@@ -10,39 +10,34 @@ This is a time-boxed (4–6 h) take-home test for a Team Lead role. The reviewer
 
 ## Status
 
-Tasks 1–2 of 18 done: pnpm workspace, shared contracts, Postgres in compose, backend skeleton (env, clock, schema, migrations, error body, `/health`). `apps/payment-mock` and `apps/frontend` are not created yet; the backend is not in compose yet.
+Tasks 1–2 of 18 done (plan: local `.claude/plans/`): pnpm workspace, shared contracts, Postgres in compose, backend skeleton. `apps/payment-mock` and `apps/frontend` are not created yet.
 
-Stack: Node 22.12+ (`.nvmrc` 22), pnpm workspaces, TypeScript 6.0 strict (pinned below 6.1: typescript-eslint does not support TS 7 yet), Vitest (root `vitest.config.ts` with `test.projects`; the old `vitest.workspace.ts` file was removed in Vitest 4), ESLint flat config + typescript-eslint, PostgreSQL 16. Backend: NestJS 12 (ESM-only, so relative imports end in `.js`), compiled with SWC (Nest DI needs decorator metadata; Vitest uses `unplugin-swc`), Drizzle ORM + `pg`, zod.
+## Repository map
 
-Layout so far:
+Per-workspace facts (stack, layout, commands, env) live in path-scoped rules under `.claude/rules/`; they load when you work on files in that workspace. How to write code there lives in the skills.
 
-```
-packages/contracts/src/   enums.ts (tuples + union types), errors.ts (ErrorCode, ApiError), index.ts (browser-safe entry)
-                          tests/tooling read src via the "source" export condition; Node reads dist (pnpm -r build)
-apps/backend/src/         main.ts, app.module.ts, config/env.ts, clock/clock.ts, db/{schema,db.module,migrate}.ts,
-                          db/migrations/ (generated), common/{domain-error,error.filter,server-now.middleware,ids}.ts,
-                          health.controller.ts
-apps/backend/test/        unit/ (no DB), integration/ (bootTestApp on dropvault_test), helpers/
-docker-compose.yml        postgres only for now (db/user/password default `dropvault`, host port `${POSTGRES_PORT:-5432}`)
-```
+| Path | Rule (facts) | Skill (conventions) |
+|---|---|---|
+| `apps/backend` | `.claude/rules/backend.md` | `nestjs-backend-conventions` |
+| `packages/contracts` | `.claude/rules/contracts.md` | `nestjs-backend-conventions` |
+| `apps/payment-mock` | `.claude/rules/payment-mock.md` | `nestjs-backend-conventions` |
+| `apps/frontend` | `.claude/rules/frontend.md` | `react-frontend-conventions` |
+| `docker-compose.yml` | Postgres only for now (db/user/password default `dropvault`, host port `${POSTGRES_PORT:-5432}`) | |
 
-Commands (from the repo root):
+## Toolchain (whole repo)
+
+Node 22.12+ (`.nvmrc` 22), pnpm workspaces, TypeScript 6.0 strict (pinned below 6.1: typescript-eslint does not support TS 7 yet), ESM everywhere, Vitest (root `vitest.config.ts` with `test.projects`; the old `vitest.workspace.ts` file was removed in Vitest 4), ESLint flat config + typescript-eslint.
+
+Commands (from the repo root; per-workspace commands are in its rule):
 
 ```
 pnpm install                                           install
-pnpm -r build                                          build contracts dist + backend dist
+pnpm -r build                                          build every package (contracts dist + backend dist)
 pnpm test                                              all tests (Vitest projects; backend needs Postgres up)
-pnpm vitest run packages/contracts/src/enums.test.ts   single test file
-pnpm --filter backend test                             backend tests (creates dropvault_test if missing)
-pnpm --filter backend test clock                       backend tests whose path matches "clock"
-pnpm --filter backend dev                              backend on :3000, watch mode (migrates on start)
-pnpm --filter backend db:generate <name>               generate a migration from db/schema.ts
 pnpm -r typecheck                                      typecheck every package
 pnpm lint                                              ESLint
-docker compose up -d postgres                          start Postgres (healthcheck: pg_isready)
+docker compose up -d postgres                          start Postgres
 ```
-
-Backend env: every variable has a dev default; see `apps/backend/.env.example`. Seed arrives with Task 4.
 
 Hooks (installed by `pnpm install` via husky): **pre-commit** runs `vitest related` on the staged files (by hand: `pnpm test:related <file>...`); **pre-push** runs `pnpm -r typecheck && pnpm lint && pnpm test` (Postgres must be up). Claude Code: a `PostToolUse` hook queues every file Claude edits, and a `Stop` hook runs the related tests once Claude ends its turn, so a file is never tested mid-edit; failures block the stop (up to 3 times in a row) and go back to Claude to fix. Never bypass with `--no-verify`.
 
@@ -64,12 +59,3 @@ Hooks (installed by `pnpm install` via husky): **pre-commit** runs `vitest relat
 - `AI_LOG.md`: the main user prompts, word for word, in order. A `UserPromptSubmit` hook captures every prompt to gitignored `.claude/ai-log/raw-prompts.jsonl`; curate it into `AI_LOG.md` with the `maintaining-ai-log` skill (redactions are marked, never silent).
 - `.claude/skills/verify-dropvault/SKILL.md`: runs the four proof tests against the running stack and prints a pass/fail report with stock numbers.
 - Four proof tests: 500 parallel reserve-and-pay on 50 units → exactly 50 confirmed, stock 0; parallel attempts on one serial → 1 winner, and one player firing 20 parallel requests at limit 2 → ≤ 2 units; same `succeeded` webhook ×3 + late `failed` → exactly 1 confirmed order and correct stock; controlled-clock expiry returns units and another player can reserve them.
-
-## Working rules
-
-- Build from scratch: no starter kits, boilerplates or admin templates. The UI uses an own themed component layer over a base library; the serial picker (keyboard-usable grid: free / reserved-by-others / reserved-by-me / sold) and the single-control date+time range filter are custom work.
-- Keep commit history real and granular; never squash. Commit, push and open PRs with the `create-pr-and-commit` skill.
-- Server code (apps/backend, packages/contracts, apps/payment-mock) follows the `nestjs-backend-conventions` skill; apps/frontend follows `react-frontend-conventions`.
-- Any code change that a doc describes updates that doc in the same commit: follow the `maintaining-docs` skill and run its `check-docs.sh` before committing.
-- Use only the candidate brief as the source of requirements.
-- If time runs short, cut from the optional features upward and record the cut in `README.md`.

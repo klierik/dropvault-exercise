@@ -1,0 +1,32 @@
+---
+paths:
+  - "packages/contracts/**"
+---
+
+# packages/contracts (`@dropvault/contracts`)
+
+zod schemas and TS types shared by backend, frontend, payment-mock and tests. Conventions: the `nestjs-backend-conventions` skill.
+
+## Layout
+
+```
+src/
+  enums.ts      readonly tuples + union types (DropState, UnitCellState, OrderStatus, PaymentStatus, …)
+  errors.ts     ErrorCode union, ApiError type
+  index.ts      browser-safe entry: nothing that imports node:* goes here
+```
+
+Planned (Task 8): `src/server/signature.ts` behind a separate `@dropvault/contracts/server` entry (node:crypto webhook signing), so the frontend bundle never pulls it in.
+
+## Resolution: source vs dist
+
+- Tests and tooling read `src` through the `"source"` export condition: `resolve.conditions: ['source']` in each Vitest project config, `NODE_OPTIONS=--conditions=source` for drizzle-kit.
+- Node at runtime reads `dist`: run `pnpm -r build` after changing contracts, before starting the backend from `dist`.
+- ESM: relative imports end in `.js`, in tests too.
+
+## Commands
+
+```
+pnpm vitest run packages/contracts/src/enums.test.ts   single test file
+pnpm --filter @dropvault/contracts build               build dist
+```

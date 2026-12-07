@@ -72,7 +72,7 @@ code_hit=0; doc_hit=0
 while IFS= read -r c; do
   [ -n "$c" ] || continue
   case "$c" in
-    README.md|DECISIONS.md|CLAUDE.md|*.env.example|.claude/skills/verify-dropvault/*) doc_hit=1 ;;
+    README.md|DECISIONS.md|CLAUDE.md|*.env.example|.claude/rules/*|.claude/skills/verify-dropvault/*) doc_hit=1 ;;
     *.md|.claude/*|.gitignore|*.lock|pnpm-lock.yaml|package-lock.json) ;;
     *) code_hit=1 ;;
   esac
