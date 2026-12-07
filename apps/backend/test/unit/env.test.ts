@@ -27,4 +27,11 @@ describe('parseEnv', () => {
   it('rejects a non-numeric TTL, naming the variable', () => {
     expect(() => parseEnv({ ...base, RESERVATION_TTL_SECONDS: 'abc' })).toThrow(/RESERVATION_TTL_SECONDS/);
   });
+
+  it('keeps the default TTL inside the range the admin API accepts (60..3600 s)', () => {
+    expect(parseEnv({ ...base, RESERVATION_TTL_SECONDS: '60' }).RESERVATION_TTL_SECONDS).toBe(60);
+    expect(parseEnv({ ...base, RESERVATION_TTL_SECONDS: '3600' }).RESERVATION_TTL_SECONDS).toBe(3600);
+    expect(() => parseEnv({ ...base, RESERVATION_TTL_SECONDS: '59' })).toThrow(/RESERVATION_TTL_SECONDS/);
+    expect(() => parseEnv({ ...base, RESERVATION_TTL_SECONDS: '3601' })).toThrow(/RESERVATION_TTL_SECONDS/);
+  });
 });

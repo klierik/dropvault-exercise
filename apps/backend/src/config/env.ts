@@ -1,3 +1,4 @@
+import { RESERVATION_TTL_MAX_SECONDS, RESERVATION_TTL_MIN_SECONDS } from '@dropvault/contracts';
 import { z } from 'zod';
 
 // The only place that reads process.env. Defaults are dev-only conveniences, never production secrets.
@@ -14,7 +15,13 @@ const EnvSchema = z.object({
   PUBLIC_API_URL: z.url().default('http://localhost:3000'),
   FRONTEND_URL: z.url().default('http://localhost:5173'),
   CLOCK_MODE: z.enum(['system', 'controllable']).default('system'),
-  RESERVATION_TTL_SECONDS: z.coerce.number().int().positive().default(420),
+  // Same range as a drop's own TTL in the admin API, so a default can always be set back by PATCH.
+  RESERVATION_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(RESERVATION_TTL_MIN_SECONDS)
+    .max(RESERVATION_TTL_MAX_SECONDS)
+    .default(420),
   GIFT_CLAIM_TTL_HOURS: z.coerce.number().int().positive().default(72),
   SWEEP_INTERVAL_MS: z.coerce.number().int().positive().default(15_000),
   // `pnpm seed` wipes DATABASE_URL; it refuses a non-local host unless this is 'true'.

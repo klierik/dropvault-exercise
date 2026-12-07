@@ -12,7 +12,10 @@ const text = (max: number) => z.string().max(max).refine((s) => !s.includes('\0'
  */
 const dropInstant = instant.refine((d) => d.getUTCFullYear() >= 2000 && d.getUTCFullYear() <= 2999, 'year out of range');
 const perPlayerLimit = z.int().min(1).max(10_000);
-const reservationTtlSeconds = z.int().min(60).max(3600);
+/** Reservation window a drop may have; the server's default TTL is held to the same range. */
+export const RESERVATION_TTL_MIN_SECONDS = 60;
+export const RESERVATION_TTL_MAX_SECONDS = 3600;
+const reservationTtlSeconds = z.int().min(RESERVATION_TTL_MIN_SECONDS).max(RESERVATION_TTL_MAX_SECONDS);
 
 /** Body of POST /admin/offers. The offer and its units 1..stockTotal are created in one transaction. */
 export const CreateOfferRequest = z
