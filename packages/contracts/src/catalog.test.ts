@@ -19,6 +19,12 @@ describe('OfferListQuery', () => {
     expect(ok({ priceMin: 'abc' })).toBe(false);
   });
 
+  it('caps prices at what an int cents column holds', () => {
+    expect(parse({ priceMax: '21474836.47' }).data?.priceMax).toBe(21474836.47);
+    expect(ok({ priceMin: '99999999999' })).toBe(false);
+    expect(ok({ priceMax: '1'.padEnd(31, '0') })).toBe(false);
+  });
+
   it('splits a comma list of game ids', () => {
     expect(parse({ gameIds: `${a},${b}` }).data?.gameIds).toEqual([a, b]);
     expect(ok({ gameIds: 'x' })).toBe(false);

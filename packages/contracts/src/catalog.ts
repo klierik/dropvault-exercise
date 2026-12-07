@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { CATEGORIES, type Category, DROP_STATES, type DropState, type StockType, type UnitCellState } from './enums.js';
 
+/** Largest price in major units that fits price_cents (int4): 2^31 - 1 cents. */
+export const MAX_PRICE = 21_474_836.47;
+
 // Query strings arrive as strings; each field parses its own text, so a typo is a 400, never a silent default.
 const price = z
   .string()
   .regex(/^\d+(\.\d{1,2})?$/, 'price in major units, at most 2 decimals')
-  .transform(Number);
+  .transform(Number)
+  // price_cents is a Postgres int: anything above would be a 500, not a filter.
+  .pipe(z.number().max(MAX_PRICE));
 const int = (min: number, max: number) =>
   z
     .string()

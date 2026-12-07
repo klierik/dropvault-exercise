@@ -142,7 +142,7 @@ describe('catalog', () => {
     });
 
     it('rejects a malformed or unknown query parameter with 400 VALIDATION', async () => {
-      const bad: Record<string, string>[] = [{ priceMin: '9.999' }, { foo: '1' }, { opensFrom: '2026-12-07' }, { pageSize: '101' }];
+      const bad: Record<string, string>[] = [{ priceMin: '99999999999' }, { priceMin: '9.999' }, { foo: '1' }, { opensFrom: '2026-12-07' }, { pageSize: '101' }];
       for (const q of bad) {
         const res = await list(q);
         expect(res.status).toBe(400);
@@ -224,6 +224,15 @@ describe('catalog', () => {
         expect(anon.status).toBe(200);
         expect(states(anon)).toEqual(['free', 'reserved_by_others', 'reserved_by_others', 'free', 'free']);
       }
+    });
+
+    it('shows a gift hold as reserved_by_me to the buyer who made it, not to the recipient', async () => {
+      const { id } = await offer({ stockType: 'numbered', stockTotal: 2 });
+      const buyer = await createPlayer(t);
+      const recipient = await createPlayer(t);
+      expect((await reserve(buyer.cookie, { offerId: id, serials: [1], giftEmail: recipient.email })).status).toBe(201);
+      expect(states(await units(id, buyer.cookie))).toEqual(['reserved_by_me', 'free']);
+      expect(states(await units(id, recipient.cookie))).toEqual(['reserved_by_others', 'free']);
     });
 
     it('shows a lapsed hold as free, even to its former holder', async () => {
