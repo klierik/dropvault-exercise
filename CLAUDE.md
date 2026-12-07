@@ -18,7 +18,7 @@ Layout so far:
 
 ```
 packages/contracts/src/   enums.ts (tuples + union types), errors.ts (ErrorCode, ApiError), index.ts (browser-safe entry)
-docker-compose.yml        postgres only for now (db/user/password default `dropvault`)
+docker-compose.yml        postgres only for now (db/user/password default `dropvault`, host port `${POSTGRES_PORT:-5432}`)
 ```
 
 Commands (from the repo root):
