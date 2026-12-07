@@ -10,7 +10,29 @@ This is a time-boxed (4–6 h) take-home test for a Team Lead role. The reviewer
 
 ## Status
 
-Empty repo, nothing scaffolded yet. Stack beyond the mandated React + TypeScript (frontend) and Node.js + TypeScript (backend) is not decided. Once it is, replace this section with the real layout and commands (install, dev, test, single test, seed).
+Scaffolded (Task 1 of 18): pnpm workspace, shared contracts, Postgres in compose. `apps/backend`, `apps/payment-mock`, `apps/frontend` are not created yet.
+
+Stack: Node 22 (`.nvmrc`), pnpm workspaces, TypeScript 6.0 strict (pinned below 6.1: typescript-eslint does not support TS 7 yet), Vitest (root `vitest.config.ts` with `test.projects`; the old `vitest.workspace.ts` file was removed in Vitest 4), ESLint flat config + typescript-eslint, PostgreSQL 16.
+
+Layout so far:
+
+```
+packages/contracts/src/   enums.ts (tuples + union types), errors.ts (ErrorCode, ApiError), index.ts (browser-safe entry)
+docker-compose.yml        postgres only for now (db/user/password default `dropvault`)
+```
+
+Commands (from the repo root):
+
+```
+pnpm install                                           install
+pnpm test                                              all tests (Vitest projects)
+pnpm vitest run packages/contracts/src/enums.test.ts   single test file
+pnpm -r typecheck                                      typecheck every package
+pnpm lint                                              ESLint
+docker compose up -d postgres                          start Postgres (healthcheck: pg_isready)
+```
+
+Dev server and seed commands arrive with the backend (Tasks 2 and 4).
 
 ## Invariants (never trade these for speed)
 

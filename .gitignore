@@ -8,3 +8,8 @@
 .claude/plans/
 # Editor local history (VS Code Local History)
 .history/
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
