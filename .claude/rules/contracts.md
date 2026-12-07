@@ -13,6 +13,7 @@ zod schemas (zod is a runtime dependency here) and TS types shared by backend, f
 src/
   enums.ts      readonly tuples + union types (DropState, UnitCellState, OrderStatus, PaymentStatus, UserRole, …)
   auth.ts       LoginRequest (zod), SessionUser
+  reservations.ts  ReserveRequest (zod: exactly one of qty/serials), ReserveResponse, ReservationView
   errors.ts     ErrorCode union, ApiError type
   index.ts      browser-safe entry: nothing that imports node:* goes here
 ```
