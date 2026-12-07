@@ -26,13 +26,17 @@ describe('availableUnitPredicate', () => {
 
 describe('dropStateSql', () => {
   it('ranks ended over sold_out over live over upcoming', () => {
-    const { sql: text } = render(dropStateSql(now, sql`a.available`, 'o'));
+    const { sql: text } = render(dropStateSql(now, sql`exists (select 1)`, 'o'));
     const at = (s: string) => text.indexOf(`'${s}'`);
     expect(at('ended')).toBeGreaterThan(-1);
     expect(at('ended')).toBeLessThan(at('sold_out'));
     expect(at('sold_out')).toBeLessThan(at('live'));
     expect(at('live')).toBeLessThan(at('upcoming'));
     expect(text).toContain('o.ends_at');
-    expect(text).toContain('a.available = 0');
+  });
+
+  it('is sold_out when the has-available condition is false', () => {
+    const { sql: text } = render(dropStateSql(now, sql`exists (select 1)`, 'o'));
+    expect(text).toContain(`when not (exists (select 1)) then 'sold_out'`);
   });
 });

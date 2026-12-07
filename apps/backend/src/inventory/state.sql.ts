@@ -18,11 +18,12 @@ export const availableUnitPredicate = (now: Date, alias?: string): SQL =>
   sql`(${col(alias, 'status')} = 'free' or (${col(alias, 'status')} = 'reserved' and ${col(alias, 'reserved_until')} <= ${now}))`;
 
 /**
- * Derived drop state (§5.3), precedence top-down: ended > sold_out > live > upcoming. `available` is an SQL
- * expression counting available units of the offer row `offerAlias`. Paused is a separate flag, not a state.
+ * Derived drop state (§5.3), precedence top-down: ended > sold_out > live > upcoming. `hasAvailable` is a boolean SQL
+ * expression: does the offer row `offerAlias` have at least one available unit. A boolean, not a count, so a filter
+ * can use EXISTS and stop at the first available unit. Paused is a separate flag, not a state.
  */
-export const dropStateSql = (now: Date, available: SQL, offerAlias = 'o'): SQL => sql`case
+export const dropStateSql = (now: Date, hasAvailable: SQL, offerAlias = 'o'): SQL => sql`case
     when ${now} >= ${col(offerAlias, 'ends_at')} then 'ended'
-    when ${available} = 0 then 'sold_out'
+    when not (${hasAvailable}) then 'sold_out'
     when ${col(offerAlias, 'opens_at')} <= ${now} then 'live'
     else 'upcoming' end`;
