@@ -1,6 +1,7 @@
 import type { ErrorCode } from '@dropvault/contracts';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { availableUnitPredicate } from '../catalog/state.sql.js';
 import type { Db, Tx } from '../db/db.module.js';
 import { findAndReserveSql, type FindAndReserveParams, holderLockSql, intArray } from './reserve.sql.js';
 
@@ -49,9 +50,9 @@ export class InventoryRepository {
         (select count(*)::int from units where offer_id = o.id and holder_id = ${p.holderId}
            and (status = 'sold' or (status = 'reserved' and reserved_until > ${p.now}))) as owned,
         (select count(*)::int from units where offer_id = o.id
-           and (status = 'free' or (status = 'reserved' and reserved_until <= ${p.now}))) as available,
+           and ${availableUnitPredicate(p.now)}) as available,
         (select count(*)::int from units where offer_id = o.id and serial = any(${intArray(p.serials)})
-           and (status = 'free' or (status = 'reserved' and reserved_until <= ${p.now}))) as requested_available
+           and ${availableUnitPredicate(p.now)}) as requested_available
       from offers o where o.id = ${p.offerId}`);
     const o = rows[0];
     if (!o) return 'NOT_FOUND';
@@ -74,7 +75,7 @@ export class InventoryRepository {
   async stockCounts(db: Db, offerId: string, now: Date): Promise<StockCounts> {
     const { rows } = await db.execute<{ available: number; reserved: number; sold: number }>(sql`
       select
-        count(*) filter (where status = 'free' or (status = 'reserved' and reserved_until <= ${now}))::int as available,
+        count(*) filter (where ${availableUnitPredicate(now)})::int as available,
         count(*) filter (where status = 'reserved' and reserved_until > ${now})::int as reserved,
         count(*) filter (where status = 'sold')::int as sold
       from units where offer_id = ${offerId}`);
