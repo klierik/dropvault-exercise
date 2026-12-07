@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { games, offers, units } from '../../src/db/schema.js';
+import { games, offers, units, users } from '../../src/db/schema.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 
 /** Drizzle wraps driver errors; the pg error (code, constraint) is the cause. */
@@ -39,7 +39,7 @@ describe('schema constraints', () => {
     t = await bootTestApp();
     [{ id: gameId }] = await t.db.insert(games).values({ name: 'Game', slug: 'game' }).returning({ id: games.id }) as [{ id: string }];
   });
-  afterAll(() => t.close());
+  afterAll(() => t?.close());
 
   it('a serial is unique per offer', async () => {
     const [{ id: offerId }] = (await t.db.insert(offers).values(offer()).returning({ id: offers.id })) as [{ id: string }];
@@ -65,6 +65,42 @@ describe('schema constraints', () => {
     const e = await pgError(t.db.insert(offers).values(offer({ stockTotal: 0 })));
     expect(e.code).toBe('23514');
     expect(e.constraint).toBe('offers_stock_total_min');
+  });
+
+  it('reservation_ttl_seconds has no default: every insert must pass the configured value', async () => {
+    const e = await pgError(
+      t.db.execute(sql`
+        insert into offers (game_id, title, category, price_cents, stock_type, stock_total, opens_at, ends_at, per_player_limit, created_at)
+        values (${gameId}, 'x', 'skin', 100, 'numbered', 1, ${opensAt.toISOString()}, ${endsAt.toISOString()}, 1, ${opensAt.toISOString()})`),
+    );
+    expect(e.code).toBe('23502');
+  });
+
+  describe('unit status matches its columns', () => {
+    let offerId: string;
+    beforeAll(async () => {
+      [{ id: offerId }] = (await t.db.insert(offers).values(offer()).returning({ id: offers.id })) as [{ id: string }];
+    });
+
+    it('reserved needs a holder, reservation and reserved_until', async () => {
+      const e = await pgError(t.db.insert(units).values({ offerId, serial: 1, status: 'reserved' }));
+      expect(e.code).toBe('23514');
+      expect(e.constraint).toBe('units_status_consistent');
+    });
+
+    it('sold needs a holder and an order', async () => {
+      const e = await pgError(t.db.insert(units).values({ offerId, serial: 2, status: 'sold' }));
+      expect(e.constraint).toBe('units_status_consistent');
+    });
+
+    it('free carries no holder', async () => {
+      const [{ id: holderId }] = (await t.db
+        .insert(users)
+        .values({ email: 'p@x.test', displayName: 'P', role: 'player', passwordHash: 'x' })
+        .returning({ id: users.id })) as [{ id: string }];
+      const e = await pgError(t.db.insert(units).values({ offerId, serial: 3, holderId }));
+      expect(e.constraint).toBe('units_status_consistent');
+    });
   });
 
   it('a second bootTestApp starts from empty tables', async () => {

@@ -63,8 +63,8 @@ export const offers = pgTable(
     opensAt: tstz('opens_at').notNull(),
     endsAt: tstz('ends_at').notNull(),
     perPlayerLimit: integer('per_player_limit').notNull(),
-    // The app always writes env.RESERVATION_TTL_SECONDS or the drop's override; 420 mirrors the env default.
-    reservationTtlSeconds: integer('reservation_ttl_seconds').notNull().default(420),
+    // No default on purpose: inserts must pass env.RESERVATION_TTL_SECONDS or the drop's override.
+    reservationTtlSeconds: integer('reservation_ttl_seconds').notNull(),
     pausedAt: tstz('paused_at'),
     createdAt: tstz('created_at').notNull(),
   },
@@ -133,6 +133,14 @@ export const units = pgTable(
   },
   (t) => [
     unique('units_offer_serial_uq').on(t.offerId, t.serial),
+    // A unit's columns must agree with its status. A lapsed reservation stays 'reserved' (availability is
+    // decided by reserved_until vs $now); a sold unit keeps its reservation_id/reserved_until for history.
+    check(
+      'units_status_consistent',
+      sql`(${t.status} = 'free' and ${t.holderId} is null and ${t.reservationId} is null and ${t.reservedUntil} is null and ${t.orderId} is null)
+        or (${t.status} = 'reserved' and ${t.holderId} is not null and ${t.reservationId} is not null and ${t.reservedUntil} is not null and ${t.orderId} is null)
+        or (${t.status} = 'sold' and ${t.holderId} is not null and ${t.orderId} is not null)`,
+    ),
     index('units_offer_status_idx').on(t.offerId, t.status),
     index('units_offer_holder_idx').on(t.offerId, t.holderId),
     index('units_reservation_idx').on(t.reservationId),

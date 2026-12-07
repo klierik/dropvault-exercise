@@ -1,0 +1,4 @@
+ALTER TABLE "offers" ALTER COLUMN "reservation_ttl_seconds" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "units" ADD CONSTRAINT "units_status_consistent" CHECK (("units"."status" = 'free' and "units"."holder_id" is null and "units"."reservation_id" is null and "units"."reserved_until" is null and "units"."order_id" is null)
+        or ("units"."status" = 'reserved' and "units"."holder_id" is not null and "units"."reservation_id" is not null and "units"."reserved_until" is not null and "units"."order_id" is null)
+        or ("units"."status" = 'sold' and "units"."holder_id" is not null and "units"."order_id" is not null));
