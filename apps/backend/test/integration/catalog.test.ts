@@ -85,13 +85,16 @@ describe('catalog', () => {
       expect(ids(await list({ gameIds: g.id, q: 'dragon' }))).toEqual([dragon.id]);
     });
 
-    it('treats % and _ in q as literal characters', async () => {
+    it('treats %, _ and \\ in q as literal characters', async () => {
       const g = await createGame(t.db);
       const bonus = await offer({ gameId: g.id, title: '100% Bonus' });
       await offer({ gameId: g.id, title: '1000 Gems' });
       const odd = await offer({ gameId: g.id, title: '10_0 Odd' });
       expect(ids(await list({ gameIds: g.id, q: '100%' }))).toEqual([bonus.id]);
       expect(ids(await list({ gameIds: g.id, q: '0_0' }))).toEqual([odd.id]);
+      const slash = await offer({ gameId: g.id, title: 'a\\b Pack' });
+      await offer({ gameId: g.id, title: 'ab Pack' });
+      expect(ids(await list({ gameIds: g.id, q: 'a\\b' }))).toEqual([slash.id]);
     });
 
     it('reads priceMin in major units: 9.99 matches 999 cents, not 998', async () => {
