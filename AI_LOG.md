@@ -491,3 +491,12 @@ A fresh Opus reviewer found no Critical or Important issues and four Minors. Cla
 - A drop dated in year 0000 was stored, and from then on every `GET /admin/offers` answered 500.
 
 Both are now 400. Two minors are deferred: the env TTL range is wider than the API's, and a comment on `StockView.available` overstates what it means.
+
+### 9.4 · 21:00 UTC
+```text
+fix minor issues
+```
+→ Fixed both deferred review minors and checked the open question, test-first:
+- `RESERVATION_TTL_SECONDS` is now held to the admin API's 60..3600 s, using bounds shared from contracts. Out of range, the server refuses to start.
+- The comments on `StockView.available` and `OfferSummary.available` now say the count ignores state (an ended or paused drop can show stock that a reserve cannot take).
+- A year 0000 or 9999 in the catalog's opens-range filter answers 200. There was no bug, because the filter stores nothing; a regression test pins it.
