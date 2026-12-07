@@ -49,7 +49,10 @@ export type UpdateOfferRequest = z.output<typeof UpdateOfferRequest>;
 export interface StockView {
   offerId: string;
   stockTotal: number;
-  /** Units a reserve could take now (lapsed holds count as available). */
+  /**
+   * Free units plus lapsed holds: stock not yet spoken for. Counted whatever the state, so an ended or paused drop
+   * can show available > 0; a reserve also needs the drop live and not paused.
+   */
   available: number;
   /** Reserved and not lapsed at serverNow. */
   reserved: number;

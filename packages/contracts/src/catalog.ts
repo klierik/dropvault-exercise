@@ -58,7 +58,7 @@ export interface OfferSummary {
   priceCents: number;
   stockType: StockType;
   stockTotal: number;
-  /** Units a reserve could take now (lapsed holds count as available). */
+  /** Free units plus lapsed holds, whatever the state; a reserve also needs the drop live and not paused. */
   available: number;
   opensAt: string;
   endsAt: string;
