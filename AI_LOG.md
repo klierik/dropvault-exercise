@@ -395,3 +395,15 @@ note it on Task 11
 так, Native, починай
 ```
 → Implemented the plan in this session, test-first: contracts, factories, `POST /reservations` and `GET /reservations/:id`, 4 parallel-HTTP proofs (each checked to fail when the advisory lock or `SKIP LOCKED` is removed), DECISIONS.md decisions 1–3. A fresh Opus reviewer found that gift refusals leaked whether a recipient account exists and how many units it holds (unknown email answered `GIFT_NOT_ALLOWED` where a known one got `ENDED`/`SOLD_OUT`); fixed test-first and corrected two DECISIONS sentences. Two minors deferred.
+
+### 7.8 · 18:47 UTC
+```text
+ашч ьштщк шіігуі
+```
+→ "fix minor issues" typed in the Ukrainian keyboard layout; resent as the next prompt, no work of its own.
+
+### 7.9 · 18:47 UTC
+```text
+fix minor issues
+```
+→ Fixed both deferred review minors, test-first. The one-player limit proof now expects exactly 2 units (an off-by-one in the limit check passed the old "≤ 2" assertion and now fails). Each user may have at most 3 reserve requests in flight; a 4th gets 429 `TOO_MANY_REQUESTS` before taking a pool connection. The test holds the player's lock from outside: before the fix the 4th request hung on the lock. DECISIONS.md notes the cap is per backend instance.
