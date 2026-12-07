@@ -252,3 +252,18 @@ A)
 commit
 ```
 → Committed the rules reorganization and this log update as two commits on `develop` and pushed.
+
+### 2.7 · 17:44 UTC
+```text
+онови SKILL .claude/skills/create-pr-and-commit
+
+додай згадку про те, що проект та його задачи розташовані в github: https://github.com/klierik/dropvault-exercise/issues
+Будь які згадки задач/ticket's стосуються цієї тікет-системи
+```
+→ `create-pr-and-commit` now names GitHub Issues as the only tracker: find a plan task's issue by title (Task 1 is #19), link commits with a `Refs #N` footer and never `Closes #N` (`develop` is the default branch), comment SHAs on the issue after pushing, close only when the user says the task is done; the PR body gained an Issues section.
+
+### 2.8 · 17:46 UTC
+```text
+commit
+```
+→ Committed the skill update and this log update as two commits on `develop` and pushed.
