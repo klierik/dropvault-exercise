@@ -52,4 +52,4 @@ pnpm vitest run apps/payment-mock       tests
 
 ## Docker
 
-`docker compose up -d payment-mock` builds `apps/payment-mock/Dockerfile` (context: repo root, `.dockerignore` at the root). Compose passes `PUBLIC_URL` (`PAYMENT_MOCK_PUBLIC_URL`), `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`, `SLOW_DELAY_MS` with the dev defaults. Until the backend joins compose (Task 12), a mock in a container cannot deliver to a backend on the host's `localhost`: use `pnpm --filter payment-mock dev` for end-to-end webhook runs.
+`docker compose up -d payment-mock` builds `apps/payment-mock/Dockerfile` (context: repo root, `.dockerignore` at the root; two stages, the runtime image has production dependencies and `dist` only; the build needs network for corepack and pnpm). Compose passes `PUBLIC_URL` (`PAYMENT_MOCK_PUBLIC_URL`, default `http://localhost:${PAYMENT_MOCK_PORT:-4000}`), `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`, `SLOW_DELAY_MS` with the dev defaults, and health-checks `GET /health`. Until the backend joins compose (Task 12), a mock in a container cannot deliver to a backend on the host's `localhost`: use `pnpm --filter payment-mock dev` for end-to-end webhook runs.
