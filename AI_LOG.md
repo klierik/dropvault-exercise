@@ -159,3 +159,25 @@ Q2. подарунок з'являється в My purchases отримувач�
 виконай з поточними змінами initial commit та перезапиши (force) попередні комміти в репо
 ```
 → All work so far squashed into one initial commit, force-pushed to `develop` and `main`; this log rebuilt from the capture before the commit.
+
+## Session 3 (continued) — 2026-12-07 · Issue #19: monorepo scaffold
+
+### 3.2 · reconstructed
+source: reconstructed (missing from the capture; copied from the session transcript)
+```text
+переклади
+```
+→ Claude translated its brainstorming summary (approach for issue #19: Vitest `test.projects` instead of the removed `vitest.workspace.ts`, ESLint choice, extra enums) into Ukrainian.
+
+### 3.3 · 16:48 UTC
+```text
+погоджую, ESLint ок
+```
+→ Approved the short design (ESLint 9+ with typescript-eslint); Claude wrote the design note and the Task 1 implementation plan.
+
+### 3.4 · 16:54 UTC
+```text
+так, виконуй тут
+Native
+```
+→ Inline execution: pnpm workspace, `@dropvault/contracts` enums and error codes (TDD), ESLint, Postgres 16 in compose; TypeScript pinned to 6.0 for typescript-eslint; final review by a fresh subagent led to a configurable Postgres host port.
