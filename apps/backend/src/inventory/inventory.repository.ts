@@ -71,8 +71,16 @@ export class InventoryRepository {
     return 'INSUFFICIENT_STOCK';
   }
 
+  /** One free unit per serial 1..stockTotal, for a new offer (same transaction as the offer row). */
+  async createUnits(tx: Tx, offerId: string, stockTotal: number): Promise<number> {
+    const r = await tx.execute(
+      sql`insert into units (offer_id, serial) select ${offerId}::uuid, s from generate_series(1, ${stockTotal}::int) s`,
+    );
+    return r.rowCount ?? 0;
+  }
+
   /** Stock by the same availability predicate as reserve, so it is right before the sweeper runs. */
-  async stockCounts(db: Db, offerId: string, now: Date): Promise<StockCounts> {
+  async stockCounts(db: Db | Tx, offerId: string, now: Date): Promise<StockCounts> {
     const { rows } = await db.execute<{ available: number; reserved: number; sold: number }>(sql`
       select
         count(*) filter (where ${availableUnitPredicate(now)})::int as available,

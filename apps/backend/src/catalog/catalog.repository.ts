@@ -1,7 +1,7 @@
 import type { Game, OfferDetail, OfferListQuery, OfferPage, OfferSummary, UnitCell } from '@dropvault/contracts';
 import { Injectable } from '@nestjs/common';
 import { asc, type SQL, sql } from 'drizzle-orm';
-import type { Db } from '../db/db.module.js';
+import type { Db, Tx } from '../db/db.module.js';
 import { games } from '../db/schema.js';
 import { availableUnitPredicate, dropStateSql } from '../inventory/state.sql.js';
 
@@ -109,7 +109,15 @@ export class CatalogRepository {
     return { items, total: rows[0]!.total, page: q.page, pageSize: q.pageSize };
   }
 
-  async getOffer(db: Db, id: string, now: Date): Promise<OfferDetail | null> {
+  /** Every offer, unpaged (back office), newest opens_at first. */
+  async listAll(db: Db, now: Date): Promise<OfferSummary[]> {
+    const { rows } = await db.execute<OfferRow>(
+      sql`with b as (${baseSql(sql`true`)}) ${enrichSql(now, sql`b`)} order by s.opens_at desc, s.id asc`,
+    );
+    return rows.map(summary);
+  }
+
+  async getOffer(db: Db | Tx, id: string, now: Date): Promise<OfferDetail | null> {
     const { rows } = await db.execute<OfferRow>(
       sql`with b as (${baseSql(sql`o.id = ${id}`)}) ${enrichSql(now, sql`b`)}`,
     );
