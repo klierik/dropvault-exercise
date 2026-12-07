@@ -23,7 +23,7 @@ src/
   index.ts      browser-safe entry: nothing that imports node:* goes here
 ```
 
-Only `src/server/` may use Node APIs: the tsconfig carries node types for it, and `browser-safe.test.ts` fails if a root module imports `node:*` or uses `Buffer`/`process`. The frontend imports only the root entry.
+Only `src/server/` may use Node APIs: the tsconfig carries node types for it, and `browser-safe.test.ts` fails if any module outside `src/server` (nested folders included) imports a Node builtin (with or without `node:`), imports from `server/`, or uses `Buffer`, `process`, `require`, `__dirname`. The frontend imports only the root entry.
 
 ## Resolution: source vs dist
 
