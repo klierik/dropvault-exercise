@@ -25,6 +25,10 @@ export interface LockedOrder {
   stockType: 'pooled' | 'numbered';
   endsAt: Date;
   paused: boolean;
+  /** When the order's reservation lapses; after it, units go through the reserve guards again. */
+  reservationExpiresAt: Date;
+  /** Numbered: the serials this order is for (never substituted). Null for pooled. */
+  serials: number[] | null;
 }
 
 /** Webhook bookkeeping and the payment/order state machine: every transition is one conditional UPDATE. */
@@ -96,10 +100,12 @@ export class WebhookRepository {
       stock_type: 'pooled' | 'numbered';
       ends_at: Date;
       paused: boolean;
+      expires_at: Date;
+      requested_serials: number[] | null;
     }>(sql`
       select ord.id, ord.status, ord.reservation_id, ord.offer_id, ord.buyer_id, ord.holder_id, ord.qty,
-             o.stock_type, o.ends_at, o.paused_at is not null as paused
-      from orders ord join offers o on o.id = ord.offer_id
+             o.stock_type, o.ends_at, o.paused_at is not null as paused, r.expires_at, r.requested_serials
+      from orders ord join offers o on o.id = ord.offer_id join reservations r on r.id = ord.reservation_id
       where ord.id = ${orderId}
       for update of ord`);
     const r = rows[0]!;
@@ -114,6 +120,8 @@ export class WebhookRepository {
       stockType: r.stock_type,
       endsAt: new Date(r.ends_at),
       paused: r.paused,
+      reservationExpiresAt: new Date(r.expires_at),
+      serials: r.stock_type === 'numbered' ? r.requested_serials : null,
     };
   }
 
@@ -123,6 +131,14 @@ export class WebhookRepository {
       update orders set status = 'confirmed', receipt_id = ${o.receiptId}, confirmed_at = ${o.now}
       where id = ${o.orderId} and status <> 'confirmed'`);
     await tx.execute(sql`update reservations set status = 'converted' where id = ${o.reservationId}`);
+  }
+
+  /** Serials still tagged with a reservation and not sold. Read only to label the outcome; it decides no write. */
+  async heldSerials(tx: Tx, reservationId: string): Promise<number[]> {
+    const { rows } = await tx.execute<{ serial: number }>(
+      sql`select serial from units where reservation_id = ${reservationId} and status = 'reserved' order by serial`,
+    );
+    return rows.map((r) => r.serial);
   }
 
   /** Not confirmed → refunded (late payment that could not be fulfilled). */

@@ -96,6 +96,11 @@ export class WebhookService {
       await this.events.markRefundPending(tx, payment.id);
       return 'duplicate_payment_refunded';
     }
+    if (order.status === 'refunded') {
+      // A late payment of this order was already refunded: the order stays closed and this money goes back too.
+      await this.events.markRefundPending(tx, payment.id);
+      return 'late_refunded';
+    }
 
     const fulfilled = await this.fulfil(tx, order, now);
     if (fulfilled === null) {
@@ -108,45 +113,44 @@ export class WebhookService {
   }
 
   /**
-   * Sells the order's units inside a savepoint. All still ours → 'applied'. Otherwise the late path; when it cannot
-   * deliver every unit the savepoint is rolled back (no unit changes) and the result is null (refund).
+   * Sells the order's units inside a savepoint (design spec §7.3). While the hold lives nobody can have taken them, so
+   * they are sold as they are → 'applied'. Once it has lapsed the payment competes like a new reserve: the drop must
+   * be open and not paused, the holder lock is taken, and the reserve statement must find all `qty` units under the
+   * per-player limit (pooled: any units, its own preferred by nothing but serial order; numbered: the same serials,
+   * never substitutes). That keeps a late payment from passing the limit a newer hold of the same player already
+   * used. Short → the savepoint is rolled back (no unit changes) and the result is null (refund).
    */
   private async fulfil(tx: Tx, order: LockedOrder, now: Date): Promise<'applied' | 'late_fulfilled' | null> {
     try {
       return await tx.transaction(async (sp) => {
-        const sold = await this.inventory.sellHeld(sp, { reservationId: order.reservationId, orderId: order.id });
-        if (sold.length === order.qty) return 'applied' as const;
-        await this.fulfilLate(sp, order, order.qty - sold.length, now);
-        return 'late_fulfilled' as const;
+        if (order.reservationExpiresAt.getTime() > now.getTime()) {
+          const sold = await this.inventory.sellHeld(sp, { reservationId: order.reservationId, orderId: order.id });
+          if (sold.length < order.qty) throw new CannotFulfil();
+          return 'applied' as const;
+        }
+        if (now.getTime() >= order.endsAt.getTime() || order.paused) throw new CannotFulfil();
+        await this.inventory.lockHolder(sp, order.holderId, order.offerId);
+        const stillOurs = await this.events.heldSerials(sp, order.reservationId);
+        const reservationId = await this.events.insertLateReservation(sp, { ...order, now });
+        const got = await this.inventory.reserveUnits(sp, {
+          offerId: order.offerId,
+          holderId: order.holderId,
+          reservationId,
+          qty: order.qty,
+          serials: order.serials,
+          now,
+          reservedUntil: now,
+        });
+        if (got.length < order.qty) throw new CannotFulfil();
+        const sold = await this.inventory.sellHeld(sp, { reservationId, orderId: order.id });
+        if (sold.length < order.qty) throw new CannotFulfil();
+        const untouched = sold.length === stillOurs.length && sold.every((serial, i) => serial === stillOurs[i]);
+        return untouched ? ('applied' as const) : ('late_fulfilled' as const);
       });
     } catch (err) {
       if (err instanceof CannotFulfil) return null;
       throw err;
     }
-  }
-
-  /**
-   * Units lost after the reservation lapsed (design spec §7.3). Throws CannotFulfil to refund when the drop has ended
-   * or is paused, when it is numbered (a serial is never substituted), or when the reserve statement cannot find
-   * `missing` units for the same holder under the same per-player limit. Pooled: reserve the missing count under a
-   * fresh reservation id (holder lock first, as in every reserve) and sell it in the same savepoint.
-   */
-  private async fulfilLate(sp: Tx, order: LockedOrder, missing: number, now: Date): Promise<void> {
-    if (now.getTime() >= order.endsAt.getTime() || order.paused || order.stockType === 'numbered') throw new CannotFulfil();
-    await this.inventory.lockHolder(sp, order.holderId, order.offerId);
-    const reservationId = await this.events.insertLateReservation(sp, { ...order, qty: missing, now });
-    const got = await this.inventory.reserveUnits(sp, {
-      offerId: order.offerId,
-      holderId: order.holderId,
-      reservationId,
-      qty: missing,
-      serials: null,
-      now,
-      reservedUntil: now,
-    });
-    if (got.length < missing) throw new CannotFulfil();
-    const sold = await this.inventory.sellHeld(sp, { reservationId, orderId: order.id });
-    if (sold.length < missing) throw new CannotFulfil();
   }
 
   private async confirm(tx: Tx, order: LockedOrder, now: Date): Promise<void> {
