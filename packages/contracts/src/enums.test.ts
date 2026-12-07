@@ -8,7 +8,7 @@ import {
   UNIT_CELL_STATES,
   WEBHOOK_OUTCOMES,
   WEBHOOK_TYPES,
-} from './enums';
+} from './enums.js';
 
 describe('enums', () => {
   it('CATEGORIES', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERROR_CODES } from './errors';
+import { ERROR_CODES } from './errors.js';
 
 describe('errors', () => {
   it('ERROR_CODES lists exactly the 17 API error codes', () => {
