@@ -152,6 +152,17 @@ describe('catalog', () => {
         expect(res.body.error.code).toBe('VALIDATION');
       }
     });
+
+    it('takes extreme years in the opens range as plain bounds, never a 500', async () => {
+      for (const q of [
+        { opensFrom: '0000-01-01T00:00:00Z' },
+        { opensTo: '9999-12-31T23:59:59.999Z' },
+        { opensFrom: '0001-01-01T00:00:00Z', opensTo: '9999-12-31T23:59:59Z' },
+      ]) {
+        const res = await list(q);
+        expect(res.status, JSON.stringify(q)).toBe(200);
+      }
+    });
   });
 
   describe('derived state', () => {
