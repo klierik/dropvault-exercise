@@ -54,7 +54,11 @@ beforeEach(() => {
     now: () => new Date(nowSeconds * 1000),
   });
 });
-afterEach(() => mock.app.close());
+afterEach(async () => {
+  // A test that failed early can leave a delivery in flight; let it land before the next test's receiver reset.
+  await mock.idle();
+  await mock.app.close();
+});
 
 async function createPayment(): Promise<{ providerPaymentId: string; payUrl: string }> {
   const res = await mock.app.inject({
@@ -140,6 +144,19 @@ describe('pay page', () => {
     expect(payloads().map((p) => p.type)).toEqual(['payment.succeeded']);
   });
 
+  it.each(['constructor', 'toString', '__proto__', 'refund'])(
+    'an unknown action %j → 404 and leaves the payment undecided',
+    async (action) => {
+      const { providerPaymentId: id } = await createPayment();
+      expect((await click(id, action)).statusCode).toBe(404);
+      await mock.idle();
+      expect(received).toHaveLength(0);
+      await click(id, 'succeed');
+      await mock.idle();
+      expect(payloads().map((p) => p.type)).toEqual(['payment.succeeded']);
+    },
+  );
+
   it('fail delivers a failed webhook', async () => {
     const { providerPaymentId: id } = await createPayment();
     await click(id, 'fail');
@@ -171,6 +188,30 @@ describe('delivery control', () => {
       `${id}:payment.succeeded`,
       `${id}:payment.failed`,
     ]);
+  });
+
+  it('keeps call order across separate calls without waiting in between', async () => {
+    const { providerPaymentId: id } = await createPayment();
+    // The receiver answers the first succeeded slowly; a later call must still not overtake it.
+    statuses = [500];
+    await deliver(id, { type: 'payment.succeeded', times: 3 });
+    await deliver(id, { type: 'payment.failed' });
+    await mock.idle();
+    expect(payloads().map((p) => p.type)).toEqual([
+      'payment.succeeded',
+      'payment.succeeded',
+      'payment.succeeded',
+      'payment.succeeded',
+      'payment.failed',
+    ]);
+  });
+
+  it('queues a pay-page delivery and a later control call in order', async () => {
+    const { providerPaymentId: id } = await createPayment();
+    await click(id, 'slow');
+    await deliver(id, { type: 'payment.failed' });
+    await mock.idle();
+    expect(payloads().map((p) => p.type)).toEqual(['payment.succeeded', 'payment.failed']);
   });
 
   it('waits delayMs before sending', async () => {

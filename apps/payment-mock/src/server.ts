@@ -74,9 +74,21 @@ export function buildServer(deps: ServerDeps): MockServer {
     log: (message) => app.log.warn(message),
   });
 
+  // Deliveries of one payment run strictly in the order they were requested (pay-page click, then each /deliver
+  // call), each after the previous one finished, its retries and delayMs included. That is what lets a test send
+  // `succeeded` ×3 and then a late `failed` with two calls and no waiting in between.
   const pending = new Set<Promise<void>>();
+  const queues = new Map<string, Promise<void>>();
   const schedule = (payment: Payment, type: WebhookType, times: number, delayMs: number) => {
-    const job = deliverer.deliver(payment, type, { times, delayMs }).finally(() => pending.delete(job));
+    const previous = queues.get(payment.id) ?? Promise.resolve();
+    const job: Promise<void> = previous
+      .then(() => deliverer.deliver(payment, type, { times, delayMs }))
+      .catch((error: unknown) => app.log.error(error, `delivery for ${payment.id} failed`))
+      .finally(() => {
+        pending.delete(job);
+        if (queues.get(payment.id) === job) queues.delete(payment.id);
+      });
+    queues.set(payment.id, job);
     pending.add(job);
   };
 
@@ -122,7 +134,8 @@ export function buildServer(deps: ServerDeps): MockServer {
   });
 
   app.post<{ Params: { id: string; action: string } }>('/pay/:id/:action', async (req, reply) => {
-    const action = PAY_ACTIONS[req.params.action];
+    // Own keys only: `constructor` or `toString` must not resolve to an inherited property.
+    const action = Object.hasOwn(PAY_ACTIONS, req.params.action) ? PAY_ACTIONS[req.params.action] : undefined;
     if (!action) throw new HttpError(404, 'NOT_FOUND', 'no such action');
     const payment = findPayment(req.params.id);
     // The first click decides; duplicates and out-of-order events come only from /deliver.
