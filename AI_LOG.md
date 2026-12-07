@@ -307,3 +307,35 @@ fix minor issues
 1
 ```
 → Curated this log, pushed `develop`, commented the commits on issue #3 and the plan changes on #4 and #18.
+
+## Session 6 — 2026-12-07 · Issue #4: seed
+
+### 6.1 · 18:03 UTC
+```text
+/brainstorming Task #4
+```
+→ Read issue #4 (and its comment on the shared cost-10 hash), plan and schema; proposed a short design: truncate + insert in one transaction, fixed-seed PRNG so the catalog is identical on every run, offer #1 pooled at now+3m and #2 numbered at now+10m, units via `generate_series`.
+
+### 6.2 · 18:05 UTC
+```text
+is "https://github.com/klierik/dropvault-exercise/issues/3" complete?
+```
+→ Asked in a parallel session: checked issue #3's delivery against its plan.
+
+### 6.3 · 18:06 UTC
+```text
+native
+```
+→ Claude misread this as a design question and asked what "native" meant; it was the execution-mode choice (Claude implements the plan itself, then one fresh reviewer checks the branch), applied at the plan handoff.
+
+### 6.4 · 18:06 UTC
+```text
+approve
+```
+→ Wrote the approved short design and the one-task implementation plan (tests first: counts across two runs, reseed wipes state, determinism, time buckets, units = stock, ranges, logins, one shared hash).
+
+### 6.5 · 18:08 UTC
+```text
+go ahead
+```
+→ Implemented TDD (watched the test fail on the missing module, then 7/7 green): `src/seed/{data,seed,cli}.ts`, shared `truncateAll` used by the seed and `bootTestApp`, `pnpm --filter backend seed` (~4 s, 261,081 units). A fresh Opus reviewer found no Critical/Important; Claude re-graded one Minor (seed crashes with `ERR_MODULE_NOT_FOUND` on a clean clone because contracts were not built) as a real reviewer-facing failure, reproduced it by removing `packages/contracts/dist`, and fixed the script to build contracts first. Five cosmetic/robustness minors deferred.
