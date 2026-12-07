@@ -407,3 +407,35 @@ note it on Task 11
 fix minor issues
 ```
 → Fixed both deferred review minors, test-first. The one-player limit proof now expects exactly 2 units (an off-by-one in the limit check passed the old "≤ 2" assertion and now fails). Each user may have at most 3 reserve requests in flight; a 4th gets 429 `TOO_MANY_REQUESTS` before taking a pool connection. The test holds the player's lock from outside: before the fix the 4th request hung on the lock. DECISIONS.md notes the cap is per backend instance.
+
+### 7.10 · 18:52 UTC
+```text
+update ticket status
+```
+→ Commented on issue #5 with the minor-fix commits (`8ce90a8..cef340a`) and the checks run, and asked whether to close the finished task issues.
+
+### 7.11 · 18:52 UTC
+```text
+так, закрий їх
+```
+→ ("yes, close them") Closed issues #5, #19, #2, #3 and #4 (Tasks 1–5) with a delivery comment each.
+
+## Session 8 — 2026-12-07 · Task 6: catalog API
+
+### 8.1 · 18:53 UTC
+```text
+/brainstorming Виконай "Task #6", оновлюй статус задачі в процесі виконання
+```
+→ ("Do Task #6, keep the task status updated as you go.") Read issue #6, the plan and the spec, the inventory SQL and the auth guard, then proposed a short design: one shared "available unit" predicate and drop-state expression in `catalog/state.sql.ts` (reserve, diagnose and stock switch to it), an optional session user on public routes so the serial grid can show `reserved_by_me`, LIKE-escaped search, prices in major units, inclusive ISO date range, stable paging. Status goes to issue #6 as ticked steps plus a comment with SHAs.
+
+### 8.2 · 18:57 UTC
+```text
+approved
+```
+→ Wrote the short design (local `.claude/specs/`), posted a start comment on #6, and wrote a 5-task implementation plan with five review-focus cases (range boundaries, price units, `%`/`_` in search, garbage cookie on a public route, paging with equal keys).
+
+### 8.3 · 19:01 UTC
+```text
+Native
+```
+→ Chose inline execution. Implemented test-first: contracts query schema, the shared predicate (Task 5 reserve suites unchanged and green), optional viewer in `JwtGuard`, the four catalog endpoints (19 integration tests). One planned test was itself wrong (`10_0` literally contains `0_`); Claude caught it when it failed, corrected it to `0_0`, and proved it by mutation (removing the LIKE escaping makes it fail). DECISIONS decision 3 now says the predicate lives in one place and that `sold_out` returns to `live` when holds lapse. A fresh Opus reviewer found one Important: a huge `priceMin` reached Postgres as an out-of-range int and a public route answered 500; now capped at 21,474,836.47 → 400. Claude re-graded one reviewer Minor to Important and fixed it: the serial grid marked a gift hold as `reserved_by_me` for the recipient (who would learn of the unpaid gift) instead of the buyer. Five minors deferred.
