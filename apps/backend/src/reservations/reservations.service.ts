@@ -3,12 +3,19 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/token.js';
 import { CLOCK, type Clock } from '../clock/clock.js';
 import { DomainError } from '../common/domain-error.js';
+import { InflightLimiter } from '../common/inflight-limiter.js';
 import { DB, type Db, withTx } from '../db/db.module.js';
 import { InventoryRepository } from '../inventory/inventory.repository.js';
 import { ReservationsRepository } from './reservations.repository.js';
 
 /** Same message for "no such recipient" and "recipient at limit": a buyer must not probe accounts or purchases. */
 const GIFT_REFUSED = 'Gift cannot be sent to this recipient';
+
+/**
+ * Reserve requests one user may have in flight at once. Same-holder requests queue on one advisory lock, each
+ * holding a pool connection while it waits; without a cap one player firing 100 requests would occupy the pool.
+ */
+export const RESERVE_MAX_INFLIGHT_PER_USER = 3;
 
 /** Thrown inside the transaction to roll it back when too few units were reserved. */
 class ShortReserve extends Error {}
@@ -22,7 +29,21 @@ export class ReservationsService {
     private readonly reservations: ReservationsRepository,
   ) {}
 
+  private readonly inflight = new InflightLimiter(RESERVE_MAX_INFLIGHT_PER_USER);
+
+  /** Checked before any database work, so a refused request never takes a pool connection. */
   async reserve(user: AuthUser, req: ReserveRequest): Promise<ReserveResponse> {
+    if (!this.inflight.tryAcquire(user.id)) {
+      throw new DomainError('TOO_MANY_REQUESTS', 429, 'too many reservation requests at once, retry shortly');
+    }
+    try {
+      return await this.reserveAdmitted(user, req);
+    } finally {
+      this.inflight.release(user.id);
+    }
+  }
+
+  private async reserveAdmitted(user: AuthUser, req: ReserveRequest): Promise<ReserveResponse> {
     const now = this.clock.now();
     const isGift = req.giftEmail !== undefined;
     if (isGift && req.giftEmail!.toLowerCase() === user.email.toLowerCase()) {

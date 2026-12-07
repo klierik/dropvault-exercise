@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
+import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { env } from '../../src/config/env.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 import { createOffer, createPlayer } from '../helpers/factories.js';
 
@@ -78,5 +80,39 @@ describe('reserve under parallel requests', () => {
     expect(loser.status).toBe(409);
     expect(loser.body.error.code).toBe('GIFT_NOT_ALLOWED');
     expect(await count(sql`select count(*) as n from units where offer_id = ${id} and holder_id = ${recipient!.id}`)).toBe(1);
+  });
+
+  it('one player cannot hold more than 3 connections waiting on their own lock: the 4th request gets 429', async () => {
+    const { id } = await createOffer(t.db, t.clock.now(), { stockTotal: 10, perPlayerLimit: 5 });
+    const [p] = await players(1);
+    // Hold the player's reserve lock from outside, so their requests queue on it inside the database.
+    const blocker = new pg.Client({ connectionString: env.DATABASE_URL_TEST });
+    await blocker.connect();
+    try {
+      await blocker.query(`select pg_advisory_lock(hashtextextended($1 || ':' || $2, 0))`, [p!.id, id]);
+      const waiting = Array.from({ length: 3 }, () => reserve(p!.cookie, { offerId: id, qty: 1 }).then((r) => r));
+      await expect
+        .poll(
+          async () =>
+            (
+              await blocker.query<{ n: number }>(
+                `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
+              )
+            ).rows[0]!.n,
+          { timeout: 5_000 },
+        )
+        .toBe(3);
+
+      const fourth = await reserve(p!.cookie, { offerId: id, qty: 1 });
+      expect(fourth.status).toBe(429);
+      expect(fourth.body.error.code).toBe('TOO_MANY_REQUESTS');
+
+      await blocker.query(`select pg_advisory_unlock_all()`);
+      expect((await Promise.all(waiting)).map((r) => r.status)).toEqual([201, 201, 201]);
+      // Slots are released: the player can reserve again.
+      expect((await reserve(p!.cookie, { offerId: id, qty: 1 })).status).toBe(201);
+    } finally {
+      await blocker.end();
+    }
   });
 });
