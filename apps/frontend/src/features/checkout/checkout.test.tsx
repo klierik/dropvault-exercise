@@ -168,6 +168,29 @@ describe('order return page', () => {
     expect(callsTo('/orders/o1')).toHaveLength(before);
   });
 
+  it('shows a failed payment while the hold lasts, with a retry link', async () => {
+    const failed = order({ reservationId: 'r1', payments: [{ status: 'failed', createdAt: NOW }] });
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /orders/o1': ok(failed) });
+    renderApp('/orders/o1/return');
+    expect(await screen.findByText('Payment failed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/reservations/r1');
+    expect(screen.queryByText('Waiting for payment confirmation…')).not.toBeInTheDocument();
+  });
+
+  it('waits again once a retry payment is pending', async () => {
+    const retrying = order({
+      reservationId: 'r1',
+      payments: [
+        { status: 'failed', createdAt: NOW },
+        { status: 'pending', createdAt: at(1_000) },
+      ],
+    });
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /orders/o1': ok(retrying) });
+    renderApp('/orders/o1/return');
+    expect(await screen.findByText('Waiting for payment confirmation…')).toBeInTheDocument();
+    expect(screen.queryByText('Payment failed')).not.toBeInTheDocument();
+  });
+
   it('explains a refund after a late payment', async () => {
     stubApi({ 'GET /me': ok(PLAYER), 'GET /orders/o1': ok(order({ status: 'refunded' })) });
     renderApp('/orders/o1/return');

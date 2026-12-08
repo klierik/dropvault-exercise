@@ -42,6 +42,15 @@ export function OrderReturnPage() {
   );
 }
 
+/**
+ * The provider said `failed` but the hold still lasts: the order stays `awaiting_payment` on purpose (the player may
+ * retry), so the verdict is in the payments. A newer `pending` payment (a retry) means waiting again.
+ */
+export function latestPaymentFailed(order: OrderView): boolean {
+  const payments = order.payments ?? [];
+  return payments.length > 0 && payments.every((p) => p.status !== 'pending') && payments.at(-1)!.status === 'failed';
+}
+
 function Verdict({ order }: { order: OrderView }) {
   const back = (
     <Anchor component={Link} to={`/drops/${order.offerId}`}>
@@ -52,7 +61,21 @@ function Verdict({ order }: { order: OrderView }) {
 
   switch (order.status) {
     case 'awaiting_payment':
-      return <Waiting />;
+      if (!latestPaymentFailed(order)) return <Waiting />;
+      return (
+        <Stack gap="xs">
+          <Text fw={700} c="red" role="status">
+            Payment failed
+          </Text>
+          <Text c="dimmed">No money was taken. Your reservation is still held, so you can pay again.</Text>
+          {order.reservationId && (
+            <Anchor component={Link} to={`/reservations/${order.reservationId}`} fw={600}>
+              Try again
+            </Anchor>
+          )}
+          {back}
+        </Stack>
+      );
     case 'confirmed':
       return (
         <Card withBorder>
