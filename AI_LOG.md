@@ -717,3 +717,54 @@ fix minor issues
 push + update ticket
 ```
 → Pushed `develop` (pre-push: typecheck, lint, full suite) and commented the Task 12 commits and checks on issue #12; left it open for the user to close.
+
+## Session 16 — 2026-12-08 · MCP servers for the frontend work
+
+### 16.1 · 11:03 UTC
+```text
+
+
+<pasted_content id="4141">
+// Add to your MCP client configuration
+{
+  "mcpServers": {
+    "mantine": {
+      "command": "npx",
+      "args": ["-y", "@mantine/mcp-server"]
+    }
+  }
+}
+</pasted_content id="4141">
+
+```
+→ The user had put this block in `.claude/settings.json`, which Claude Code does not read for MCP servers; Claude reverted it and added `mantine` to a new project `.mcp.json`.
+
+### 16.2 · 11:05 UTC
+```text
+find official MCP for:
+- react
+- Vite
+- TanStack Query & React Router
+- nestJS
+
+If founded — add MCP to the .mcp.json
+```
+→ Web search: only TanStack lists an official server (React, Vite and NestJS have community ones only); added `tanstack` as `npx @tanstack/cli mcp`.
+
+### 16.3 · 11:05 UTC
+```text
+add context7 MCP
+```
+→ Added `context7` (`@upstash/context7-mcp`) without an API key, so no secret enters the repo.
+
+### 16.4 · 11:06 UTC
+```text
+>   ✘ Couldn't reconnect to tanstack
+```
+→ Ran the command by hand: CLI 0.72.16 has no `mcp` command (`error: unknown command 'mcp'`), so the docs were stale. Switched to the hosted `https://tanstack.com/api/mcp` (OAuth).
+
+### 16.5 · 11:12 UTC
+```text
+commit MCP
+```
+→ After sign-in, the hosted TanStack server offered only `npm_stats`; on the user's choice Claude dropped it (context7 covers TanStack docs) and committed `.mcp.json` with `mantine` and `context7`, plus a CLAUDE.md line.
