@@ -16,6 +16,12 @@ describe('error body', () => {
     expect(res.headers['x-server-now']).toBeDefined();
   });
 
+  it('GET /favicon.ico → 200 SVG without a session', async () => {
+    const res = await request(t.app.getHttpServer()).get('/favicon.ico');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^image\/svg\+xml/);
+  });
+
   it('malformed JSON → 400 VALIDATION', async () => {
     const res = await request(t.app.getHttpServer())
       .post('/health')

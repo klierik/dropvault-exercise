@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { ServerNowMiddleware } from './common/server-now.middleware.js';
 import { DbModule } from './db/db.module.js';
+import { FaviconController } from './favicon.controller.js';
 import { HealthController } from './health.controller.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
@@ -29,7 +30,7 @@ import { TestApiModule } from './test-api/test-api.module.js';
     // Test harness (design spec §8): only in a controllable-clock process, never in a production config.
     ...(env.CLOCK_MODE === 'controllable' ? [TestApiModule] : []),
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, FaviconController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })
 export class AppModule implements NestModule {
