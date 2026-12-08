@@ -895,3 +895,9 @@ approve
 native, go ahead
 ```
 → Claude ran the plan test-first: `GET /offers/:id/my-limit` with the "counts toward limit" predicate shared with the reserve statement (a9a6f62); the keyboard SerialPicker (584ab3f); the drop page (a598e29); reservation and return pages (95a1250), ticking issue #15 and the plan as it went. The manual run went over HTTP through nginx because the browser extension was not connected. A fresh reviewer found four important issues (an upcoming drop never opened without a reload, gifts capped by the buyer's own limit, a failed background poll wiping the form, Pay stuck loading after Back); each got a failing test first and was fixed (c5a87a0). Six minor findings were deferred to the user.
+
+### 20.5 · 14:58 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the six deferred review minors, each with a failing test first: a malformed drop id now reads "Drop not found"; a held reservation is re-read every 15 s so a moved server clock shows; "View order status" appears whenever an order exists; the quantity input is shown re-clamped and stale serial picks are forgotten; my-limit refreshes while live; SerialPicker announces "Limit reached" (f6aae1b). One unrelated catalog debounce test failed once under full-suite load and passed on five reruns.
