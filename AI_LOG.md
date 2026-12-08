@@ -907,3 +907,37 @@ fix minor issues
 push and close
 ```
 → Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #15 and closed it.
+
+## Session 21 — 2026-12-08 · Task 16: my purchases, receipt QR, gift claim
+
+### 21.1 · 15:04 UTC
+```text
+/brainstorming Виконай "Task #16", оновлюй статус задачі в процесі виконання
+```
+→ Claude read issue #16, the contracts and the gift backend, found that a received gift already carries its receipt before claiming and that claim links are only logged (not emailed), and proposed a short design: `/purchases` table with a Receipt modal only where the server sends `receiptId`, and `/gift/:token` behind the session guard with claimed / already claimed / expired / not found states.
+
+### 21.2 · 15:05 UTC
+```text
+approve
+```
+→ Claude wrote the short design and a two-task plan with five review-focus cases (wrong account's link, double claim, expired link, gift buyer sees no QR, refunded order has no receipt).
+
+### 21.3 · 15:10 UTC
+```text
+native, go ahead
+```
+→ Claude executed the plan inline with tests first: My purchases with receipt QR (00f50b6) and the gift claim page (c2e8f56), ticking issue #16 and plan boxes as steps finished. The browser extension was not connected, so the manual run went over HTTP through nginx (other player 404, claim 200, re-claim 409). A fresh reviewer found no critical issues; Claude re-graded one minor (a claim answered 404 left a Claim button that always failed) and fixed it with a failing test first (5516b02); four minors were deferred.
+
+## Session 22 — 2026-12-08 · Favicons
+
+### 22.1 · 15:16 UTC
+```text
+create simple favicon for frontend/backend/payment-mock
+```
+→ Claude (a parallel session) added simple favicons to the three apps.
+
+### 22.2 · 15:17 UTC
+```text
+commit the favicons
+```
+→ Claude committed them (7b66a45).
