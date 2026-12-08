@@ -141,6 +141,8 @@ export async function deliver(providerPaymentId: string, type: 'succeeded' | 'fa
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': MOCK_API_KEY },
     body: JSON.stringify({ type: `payment.${type}`, times }),
+  }).catch((e: unknown) => {
+    throw new Error(`payment mock not reachable at ${MOCK_URL} (is the stack up? set MOCK_URL)`, { cause: e });
   });
   if (res.status !== 202) throw new Error(`mock deliver → ${res.status}: ${await res.text()}`);
 }
@@ -163,20 +165,36 @@ export function orderDetail(admin: Cookie, orderId: string): Promise<AdminOrderD
   return must<AdminOrderDetail>('GET', `/admin/orders/${orderId}`, admin, undefined, 200);
 }
 
-/** Polls `fn` every 250 ms until `done`; on timeout throws with `label` and the last value. */
+/** Shown when webhooks never settle an order: the usual cause is the mock not reaching the backend. */
+export const WEBHOOK_HINT =
+  'do webhooks reach the backend? In compose PUBLIC_API_URL must be http://backend:3000 (docker compose logs payment-mock)';
+
+const DUMP_MAX = 400;
+
+/**
+ * Polls `fn` every 250 ms until `done`; on timeout throws with `label`, the optional `hint` and the last value
+ * (cut to DUMP_MAX characters).
+ */
 export async function waitFor<T>(
   fn: () => Promise<T>,
   done: (t: T) => boolean,
   timeoutMs: number,
   label: string,
+  hint?: string,
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await fn();
     if (done(value)) return value;
-    if (Date.now() > deadline) throw new Error(`timed out after ${timeoutMs} ms waiting for ${label}: ${JSON.stringify(value)}`);
+    if (Date.now() > deadline) throw new Error(timeoutMessage(timeoutMs, label, value, hint));
     await new Promise((r) => setTimeout(r, 250));
   }
+}
+
+export function timeoutMessage(timeoutMs: number, label: string, last: unknown, hint?: string): string {
+  const dump = JSON.stringify(last) ?? String(last);
+  const cut = dump.length > DUMP_MAX ? `${dump.slice(0, DUMP_MAX)}… (${dump.length} chars)` : dump;
+  return `timed out after ${timeoutMs} ms waiting for ${label}${hint ? ` — ${hint}` : ''}; last value: ${cut}`;
 }
 
 export function countConfirmed(list: AdminOrderView[]): number {

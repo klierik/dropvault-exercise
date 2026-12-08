@@ -12,6 +12,7 @@ import {
   proof,
   reserve,
   stock,
+  WEBHOOK_HINT,
   waitFor,
 } from './proof-client.js';
 
@@ -37,6 +38,7 @@ it('proof 3: succeeded ×3 then a late failed → exactly one confirmed order, s
       (d) => d.webhookEvents.length >= 4,
       30_000,
       'four webhook events recorded',
+      WEBHOOK_HINT,
     );
     expect(detail.status).toBe('confirmed');
     expect(detail.payments).toHaveLength(1);

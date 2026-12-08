@@ -11,6 +11,7 @@ import {
   proof,
   reserve,
   stock,
+  WEBHOOK_HINT,
   waitFor,
 } from './proof-client.js';
 
@@ -44,6 +45,7 @@ it(`proof 1: ${PLAYERS} players reserve-and-pay on ${UNITS} pooled units → exa
       (list) => list.length === UNITS && list.every((o) => o.status !== 'awaiting_payment'),
       60_000,
       `${UNITS} orders settled`,
+      WEBHOOK_HINT,
     );
     expect(final.filter((o) => o.status === 'confirmed')).toHaveLength(UNITS);
     expect(await stock(admin, id)).toMatchObject({ stockTotal: UNITS, available: 0, reserved: 0, sold: UNITS });

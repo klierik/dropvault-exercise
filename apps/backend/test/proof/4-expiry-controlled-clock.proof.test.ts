@@ -12,6 +12,7 @@ import {
   proof,
   reserve,
   stock,
+  WEBHOOK_HINT,
   waitFor,
 } from './proof-client.js';
 
@@ -45,6 +46,7 @@ it('proof 4: a lapsed hold frees its units on the controlled clock; the late pay
       (d) => d.payments[0]?.status === 'refunded',
       30_000,
       "A's late payment refunded",
+      WEBHOOK_HINT,
     );
     expect(detail.status).toBe('refunded');
     expect(detail.webhookEvents.map((e) => e.outcome)).toEqual(['late_refunded']);
