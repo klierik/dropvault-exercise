@@ -16,6 +16,7 @@ How to write code here (src/ui layer, API client, server clock, URL filters, tes
 - `@dropvault/contracts` resolved from its TypeScript sources (`source` condition in `vite.config.ts` and `tsconfig.json`); no contracts build needed.
 - Vitest + Testing Library + jsdom (`src/test-setup.ts` stubs `matchMedia`/`ResizeObserver` for Mantine); tests run with `TZ=America/New_York` (`vite.config.ts`) so local-vs-UTC mistakes fail.
 - ESLint: `@mantine/*` imports are an error outside `src/ui/**`.
+- Mantine CSS: `UiProvider` imports only `@mantine/core/styles/<Component>.css` for the components in use (plus baseline, variables, global; dates and notifications whole). A new Mantine component in `src/ui` needs its CSS import, or it renders unstyled with no test failing. Check after a build: every `m_xxxxxxxx` class in `dist/assets/*.js` must appear in `dist/assets/*.css`.
 
 ## Layout
 
