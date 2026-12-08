@@ -33,7 +33,8 @@ export function DropPage() {
   if (offer.isPending) return <Skeleton lines={6} height={24} />;
   // A failed background refresh keeps the last good data on screen (and the player's input); only a first load fails the page.
   if (offer.error && !offer.data) {
-    if (offer.error instanceof ApiError && offer.error.status === 404) {
+    // A malformed id in a hand-typed URL (400 VALIDATION) is as missing as an unknown one.
+    if (offer.error instanceof ApiError && (offer.error.status === 404 || offer.error.code === 'VALIDATION')) {
       return (
         <EmptyState
           title="Drop not found"
@@ -85,7 +86,7 @@ export function DropPage() {
 function ReservePanel({ offer }: { offer: OfferDetail }) {
   const session = useSession();
   const loggedIn = session.user !== null;
-  const myLimit = useMyLimit(offer.id, loggedIn);
+  const myLimit = useMyLimit(offer.id, loggedIn, offer.state === 'live');
 
   if (session.isPending) return <Skeleton lines={2} />;
   if (!loggedIn) {
@@ -141,6 +142,13 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
   // A serial picked earlier that a refetch shows as taken is no longer a valid choice.
   const free = new Set((units.data ?? []).filter((u) => u.state === 'free').map((u) => u.serial));
   const selected = picked.filter((s) => free.has(s));
+  // On each new grid, forget picks that are no longer free, so a serial that frees up later does not come back
+  // selected behind the player's back (state adjusted during render, React's pattern for derived resets).
+  const [seenUnits, setSeenUnits] = useState(units.data);
+  if (units.data !== seenUnits) {
+    setSeenUnits(units.data);
+    if (selected.length !== picked.length) setPicked(selected);
+  }
 
   const submit = (body: Pick<ReserveRequest, 'qty' | 'serials'>): void => {
     const gift = giftEmail.trim();
@@ -159,7 +167,8 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
       label={label}
       min={1}
       max={maxQty}
-      value={qty}
+      // Shown clamped too: a refetch can lower the max below what was typed.
+      value={Math.max(1, Math.min(qty, maxQty))}
       onChange={(v) => setQty(typeof v === 'number' ? v : 1)}
       w={140}
     />

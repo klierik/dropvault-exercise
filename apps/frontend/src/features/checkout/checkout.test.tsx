@@ -1,5 +1,5 @@
 import type { OrderView, ReservationView } from '@dropvault/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serverClock } from '../../api/server-clock';
@@ -112,6 +112,30 @@ describe('reservation page', () => {
     renderApp('/reservations/r1');
     expect(await screen.findByRole('link', { name: 'View order status' })).toHaveAttribute('href', '/orders/o1/return');
     expect(screen.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
+  });
+
+  it('links to the order status while a payment is pending', async () => {
+    serverClock.syncNow(NOW);
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /reservations/r1': ok(reservation({ orderId: 'o1' })) });
+    renderApp('/reservations/r1');
+    expect(await screen.findByRole('link', { name: 'View order status' })).toHaveAttribute('href', '/orders/o1/return');
+    expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled();
+  });
+
+  it('re-reads a held reservation, so a server clock jump shows without any click', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serverClock.syncNow(NOW);
+      stubApi({ 'GET /me': ok(PLAYER), 'GET /reservations/r1': ok(reservation()) });
+      renderApp('/reservations/r1');
+      expect(await screen.findByRole('button', { name: 'Pay' })).toBeEnabled();
+      // The reviewer advanced the server clock past expiresAt: the next read says so.
+      stubApi({ 'GET /me': ok(PLAYER), 'GET /reservations/r1': ok(reservation({ status: 'expired' })) });
+      await act(() => vi.advanceTimersByTimeAsync(checkout.RESERVATION_REFRESH_MS));
+      expect(await screen.findByText('Reservation expired')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows not found for someone else's reservation", async () => {

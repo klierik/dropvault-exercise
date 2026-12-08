@@ -151,6 +151,10 @@ export function SerialPicker({ cells, selected, maxSelectable, onChange, columns
           </div>
         ))}
       </div>
+      {/* Always rendered so screen readers announce the change, not a node appearing. */}
+      <Text size="sm" c="dimmed" mt="xs" role="status" aria-live="polite">
+        {maxSelectable > 0 && selected.length >= maxSelectable ? 'Limit reached: deselect a serial to choose another.' : ''}
+      </Text>
       <Group gap="md" mt="xs" aria-hidden="true">
         {(['free', 'reserved_by_me', 'reserved_by_others', 'sold'] as const).map((s) => (
           <Group key={s} gap={6}>

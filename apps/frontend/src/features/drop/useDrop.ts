@@ -28,8 +28,14 @@ export function useUnits(id: string, enabled: boolean, live: boolean) {
 }
 
 /** The caller's remaining limit. Shapes the inputs only: the reserve statement enforces the limit. */
-export function useMyLimit(id: string, enabled: boolean) {
-  return useQuery({ queryKey: myLimitKey(id), queryFn: () => api<MyLimitView>(`/offers/${id}/my-limit`), enabled });
+export function useMyLimit(id: string, enabled: boolean, live: boolean) {
+  return useQuery({
+    queryKey: myLimitKey(id),
+    queryFn: () => api<MyLimitView>(`/offers/${id}/my-limit`),
+    enabled,
+    // Holds made elsewhere (another tab) lapse on their own: keep the number current while the drop is live.
+    refetchInterval: live ? LIVE_REFRESH_MS : false,
+  });
 }
 
 /** Answers that mean the page's picture of stock or limit is stale: refetch it. */

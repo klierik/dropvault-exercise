@@ -127,4 +127,14 @@ describe('SerialPicker', () => {
     expect(screen.getByRole('gridcell', { name: 'Serial 2, free, selected' })).toHaveAttribute('aria-selected', 'true');
     expect(cell(1)).toHaveAttribute('aria-selected', 'false');
   });
+
+  it('announces when the selection limit is reached', () => {
+    setup({ selected: [1, 2], maxSelectable: 2 });
+    expect(screen.getByRole('status')).toHaveTextContent('Limit reached: deselect a serial to choose another.');
+  });
+
+  it('stays quiet below the limit', () => {
+    setup({ selected: [1], maxSelectable: 2 });
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
 });

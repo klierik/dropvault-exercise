@@ -83,7 +83,8 @@ function Reservation({ r }: { r: ReservationView }) {
             Pay
           </Button>
         )}
-        {orderId && (alreadyPaid || expired) && (
+        {/* Any order: paid, pending (back from the pay page before the webhook) or racing a lapse. */}
+        {orderId && (
           <Anchor component={Link} to={`/orders/${orderId}/return`}>
             View order status
           </Anchor>

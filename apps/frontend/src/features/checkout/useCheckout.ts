@@ -13,8 +13,15 @@ export const browser = {
   assign: (url: string): void => window.location.assign(url),
 };
 
+/** How often a held reservation is re-read: each answer re-syncs the server clock (a moved test clock shows up). */
+export const RESERVATION_REFRESH_MS = 15_000;
+
 export function useReservation(id: string) {
-  return useQuery({ queryKey: reservationKey(id), queryFn: () => api<ReservationView>(`/reservations/${id}`) });
+  return useQuery({
+    queryKey: reservationKey(id),
+    queryFn: () => api<ReservationView>(`/reservations/${id}`),
+    refetchInterval: (q) => (q.state.data?.status === 'held' ? RESERVATION_REFRESH_MS : false),
+  });
 }
 
 /** Creates (or reuses) the provider payment; the caller sends the browser to `payUrl`. */

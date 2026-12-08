@@ -1,5 +1,5 @@
 import type { MyLimitView, OfferDetail, ReserveResponse, UnitCell } from '@dropvault/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serverClock } from '../../api/server-clock';
@@ -207,5 +207,70 @@ describe('drop page', () => {
     expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Gift to/)).toHaveValue('friend@dropvault.test');
     expect(screen.getByRole('grid')).toBeInTheDocument();
+  });
+
+  it('treats a malformed drop id as not found', async () => {
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /offers/abc': { status: 400, body: { error: { code: 'VALIDATION', message: 'id: Invalid UUID' } } } });
+    renderApp('/drops/abc');
+    expect(await screen.findByText('Drop not found')).toBeInTheDocument();
+  });
+
+  it('shows the quantity re-clamped when the limit shrinks', async () => {
+    stub({ detail: offer({ available: 10 }), my: limit(0), reserve: { status: 409, body: { error: { code: 'LIMIT_REACHED', message: 'limit reached' } } } });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    const qty = await screen.findByLabelText('Quantity');
+    await user.clear(qty);
+    await user.type(qty, '5');
+    // Another tab took 3 meanwhile: the 409 refetches my-limit, which now leaves 2.
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === `/api/offers/${ID}/my-limit` && reserveBody() !== undefined
+        ? new Response(JSON.stringify(limit(3)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : original(url, init),
+    );
+    await user.click(screen.getByRole('button', { name: 'Reserve' }));
+    await waitFor(() => expect(screen.getByLabelText('Quantity')).toHaveValue('2'));
+  });
+
+  it('does not bring back a taken serial as selected when it frees up again', async () => {
+    let unitsCalls = 0;
+    const taken = UNITS.map((u) => (u.serial === 2 ? { ...u, state: 'reserved_by_others' as const } : u));
+    stub({
+      detail: offer({ stockType: 'numbered', stockTotal: 10 }),
+      reserve: { status: 409, body: { error: { code: 'SERIAL_TAKEN', message: 'serial 2 is already taken' } } },
+    });
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url) === `/api/offers/${ID}/units`) {
+        unitsCalls += 1;
+        // 1st load: free; after the 1st 409: taken; after the 2nd 409: free again.
+        const body = unitsCalls === 2 ? taken : UNITS;
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(url, init);
+    });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('gridcell', { name: 'Serial 2, free' }));
+    await user.click(screen.getByRole('button', { name: 'Reserve selected' }));
+    expect(await screen.findByRole('gridcell', { name: 'Serial 2, reserved by others' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Any available' })); // also answered 409: refetch again
+    expect(await screen.findByRole('gridcell', { name: 'Serial 2, free' })).toBeInTheDocument();
+    expect(screen.queryByRole('gridcell', { name: 'Serial 2, free, selected' })).not.toBeInTheDocument();
+  });
+
+  it('refreshes the remaining limit while the drop is live', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stub({ my: limit(5) });
+      renderApp(`/drops/${ID}`);
+      expect(await screen.findByText("You've reached the limit for this drop")).toBeInTheDocument();
+      stub({ my: limit(2) }); // a hold made in another tab lapsed
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      await waitFor(() => expect(screen.queryByText("You've reached the limit for this drop")).not.toBeInTheDocument());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
