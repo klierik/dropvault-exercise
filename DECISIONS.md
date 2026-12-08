@@ -1,7 +1,7 @@
 # DropVault — Decisions
 
 Each decision: options considered, the choice, and what it costs. Code references are under `apps/backend/src/`.
-Sections for caching, data stores, the remaining KPIs and the AI workflow are added with the code they describe.
+Order: the brief's seven decisions (1–7), authorization and gifts, the back-office kill switch, the written KPIs (caching is decision 6; then own KPI, latency, scale, security), then the AI workflow. Numbers marked `estimate` were not measured; the others were measured on a laptop against the compose stack.
 
 ## 1. Inventory model
 
@@ -12,7 +12,7 @@ Sections for caching, data stores, the remaining KPIs and the AI workflow are ad
 
 **Choice: row per unit.** Pooled offers also get internal serials 1..N, never shown to players. `units` is the single source of truth for availability: a unit is available iff `status = 'free'` or `status = 'reserved' AND reserved_until <= $now`. A check constraint (`units_status_consistent`) keeps a unit's columns consistent with its status. Only `inventory/inventory.repository.ts` writes `units`.
 
-**Trade-off:** more rows and a scan of the offer's free units per reserve (indexed by `(offer_id, status)`). At 10k units per drop that is cheap. It is the first thing to revisit for drops of millions of units (see scale KPI, to be written).
+**Trade-off:** more rows and a scan of the offer's free units per reserve (indexed by `(offer_id, status)`). At 10k units per drop that is cheap. It is the first thing to revisit for drops of millions of units (see Scale).
 
 ## 2. Concurrency
 
@@ -37,7 +37,7 @@ Sections for caching, data stores, the remaining KPIs and the AI workflow are ad
 
 **Trade-off, known false negative:** `SKIP LOCKED` skips a row locked by a transaction that later rolls back (a multi-unit request that came up short). Under contention a request can then get 409 although a unit frees up a moment later. The player retries; it never causes oversell. Single-unit requests never cause it (they never roll back after locking a row), but they can be its victims when a parallel multi-unit request rolls back.
 
-**Per-user in-flight cap:** a request waiting on the advisory lock holds a pool connection (`POOL_MAX` = 30). Without a cap, one player firing 100 parallel reserves would occupy the whole pool and stall every other player. So each user may have at most `RESERVE_MAX_INFLIGHT_PER_USER` = 3 reserve requests in flight. The check runs before any database work, and extra requests get an immediate 429 `TOO_MANY_REQUESTS` without taking a connection. Trade-offs: the counter lives in process memory, so it bounds one backend instance (compose runs one); several instances need a shared counter or a rate limit at the edge (see scale KPI, to be written). Many different buyers gifting one recipient still queue on that recipient's lock; each buyer counts against their own cap only.
+**Per-user in-flight cap:** a request waiting on the advisory lock holds a pool connection (`POOL_MAX` = 30). Without a cap, one player firing 100 parallel reserves would occupy the whole pool and stall every other player. So each user may have at most `RESERVE_MAX_INFLIGHT_PER_USER` = 3 reserve requests in flight. The check runs before any database work, and extra requests get an immediate 429 `TOO_MANY_REQUESTS` without taking a connection. Trade-offs: the counter lives in process memory, so it bounds one backend instance (compose runs one); several instances need a shared counter or a rate limit at the edge (see Scale). Many different buyers gifting one recipient still queue on that recipient's lock; each buyer counts against their own cap only.
 
 **Proof:** `test/integration/reserve-concurrency.test.ts`: 200 players on 50 units → exactly 50 reserved; 30 players on one serial → 1 winner; one player firing 20 requests at limit 2 → exactly 2 units (the invariant is ≤ 2; exactly 2 also catches a limit that refuses too early); a 4th request of one player while 3 wait on its lock → 429; two buyers gifting one recipient at limit 1 → 1 gift. Removing the advisory lock fails the limit and gift tests; removing `FOR UPDATE SKIP LOCKED` fails the stock and serial tests (checked by hand).
 
@@ -75,7 +75,7 @@ Sections for caching, data stores, the remaining KPIs and the AI workflow are ad
 6. A signed event whose `orderId` or `amountCents` disagrees with our payment row, or names an unknown payment, is recorded and ignored (`ignored_terminal`, 200, warning logged).
 7. Every processed or ignored event answers 200 so the provider stops retrying.
 
-**Checkout** (`POST /reservations/:id/checkout`, `payments/checkout.service.ts`) runs in one transaction under `SELECT … FOR UPDATE` on the reservation row: buyer only (404 otherwise), lapsed → 409 `RESERVATION_EXPIRED` before any provider call, already paid → 409 `ALREADY_PAID`; the order is created on first call, a `pending` payment is returned again (its `pay_url` is stored), and otherwise the provider is called **inside** the lock and the payment row inserted. Parallel checkouts therefore create one payment. Trade-off: the transaction holds a pool connection for the provider's round trip (a local mock: milliseconds; a real provider would get an idempotency key and a call outside the lock; see scale KPI, to be written). A provider error rolls the order back (500), and a retry starts clean.
+**Checkout** (`POST /reservations/:id/checkout`, `payments/checkout.service.ts`) runs in one transaction under `SELECT … FOR UPDATE` on the reservation row: buyer only (404 otherwise), lapsed → 409 `RESERVATION_EXPIRED` before any provider call, already paid → 409 `ALREADY_PAID`; the order is created on first call, a `pending` payment is returned again (its `pay_url` is stored), and otherwise the provider is called **inside** the lock and the payment row inserted. Parallel checkouts therefore create one payment. Trade-off: the transaction holds a pool connection for the provider's round trip (a local mock: milliseconds; a real provider would get an idempotency key and a call outside the lock; see Scale). A provider error rolls the order back (500), and a retry starts clean.
 
 **Refunds** are never called inside the webhook transaction: the payment is marked `refund_pending`, and after commit `RefundService.flushPending()` runs in the background (the webhook answers without waiting on the provider; one flush at a time, and shutdown waits for it) and calls the provider (`POST /refunds`, idempotent per payment there) and sets `refunded`. Each payment is locked with `FOR UPDATE SKIP LOCKED` for the length of its call, so two flushes never refund one payment twice. A provider error leaves it `refund_pending`; the next sweeper run calls `flushPending()` again.
 
@@ -101,6 +101,46 @@ A `succeeded` webhook can arrive after the reservation lapsed (slow provider, de
 
 **Proof:** `test/integration/webhook.test.ts` ("late payment"): units untouched → `applied`; a newer hold of the same player used the limit (pooled and numbered) → `late_refunded`, owned stays at the limit; units untouched but paused or ended → `late_refunded`; a refunded order stays refunded when its other payment succeeds; pooled with stock left → `late_fulfilled`, the rival's units intact; last unit sold elsewhere → `late_refunded`, refunded once, sold count unchanged; numbered serial taken, after `ends_at`, while paused → `late_refunded`; refund provider down → `refund_pending`, a later flush refunds exactly once.
 
+## 6. Caching
+
+**What exists today:** nothing on the API is cached. Every API response is computed from Postgres per request; nginx caches only the static frontend (hashed `/assets/*` for a year, `index.html` `no-cache`, `apps/frontend/nginx.conf`). In the browser, TanStack Query keeps the games list 5 min and the session 1 min (`staleTime`), and polls live data (drop page 5 s, admin stock 2 s). At 10k units and one backend that is enough: the measured catalog p95 is ~10 ms (Latency).
+
+**Options**
+- **No cache** (today): always correct, the database carries every read.
+- **CDN / edge cache of public, player-independent reads** with a short TTL.
+- **Application cache in Redis** of computed stock and limits, invalidated on writes: one more store whose staleness could leak into decisions.
+
+**Choice for production: edge cache for public catalog reads only; never for anything that decides or shows money.**
+
+| What | Where | Key | TTL / invalidation |
+|---|---|---|---|
+| `GET /games`, offer metadata (title, game, category, price, times) | CDN (CloudFront) | path + normalised query string | 5 min; purge on admin create/edit |
+| `GET /offers` list pages and facet counts | CDN | path + normalised query string (filters, page) | 2–5 s, `stale-while-revalidate`; remaining stock and drop state on a list are a hint |
+| `GET /offers/:id` for an `upcoming` drop | CDN | path | until `opens_at` (capped at 60 s) |
+| Static frontend | CDN | content hash | 1 year (as nginx does today) |
+
+**Never cached, by anyone, while a drop is live:** the availability a reserve decides on (the reserve statement always reads `units` and `offers` in its own snapshot); `paused_at` and the per-player limit (read in the reserve `WHERE` on every request, so the kill switch and a limit edit act on the next request); `GET /offers/:id/units` and `/my-limit` (per viewer: `reserved_by_me`, own remaining limit); reservations; orders, payment status and receipts; gift claims; anything behind the session cookie. A CDN would bypass cache for any request that carries the session cookie.
+
+**Trade-off:** a cached list can show a drop as live with stock for a few seconds after it sold out or paused. That is only a display: the reserve answers 409 with the real reason, and the drop page then refetches. In return the hottest read at drop opening (the catalog, see Scale) never reaches the database.
+
+## 7. Data stores and the guarantees relied on
+
+**Options**
+- **PostgreSQL only.**
+- **PostgreSQL + Redis**: reserve in a Lua script on a Redis counter or set, TTL keys for expiry, Postgres for orders. Higher peak throughput; two sources of truth to reconcile (a unit reserved in Redis but the order write failed), expiry tied to Redis key TTLs instead of the injected clock, and proofs that must cover both.
+
+**Choice: one PostgreSQL 16** (Drizzle + `pg`, pool of `POOL_MAX` = 30 per backend, `db/db.module.ts`). Units, reservations, orders, payments, webhook events and gift claims live in one database, so every state change that spans them (sell units + confirm order + convert reservation + create gift claim) is one transaction. What the code relies on, exactly:
+- **Atomic transactions:** all-or-nothing reserve (fewer rows than asked → rollback), and the webhook's whole state change commits or nothing does; a savepoint for the late-payment attempt (5).
+- **READ COMMITTED with a fresh snapshot per statement:** why the holder lock is its own statement before the find-and-reserve (2), and why a pause is seen by the next reserve (own KPI).
+- **Row locks and re-check:** `FOR UPDATE … SKIP LOCKED` lets one transaction lock each unit, and Postgres re-evaluates the `WHERE` on the newest row version after locking (no oversell, no double serial).
+- **Transaction-scoped advisory locks** (`pg_advisory_xact_lock`): the per-holder limit serialisation, released at commit or rollback, so a crash cannot leave one held.
+- **Constraints:** unique `(offer_id, serial)` on units (`units_offer_serial_uq`), unique `webhook_events.event_id` (idempotency), unique `orders.reservation_id` (one order per reservation), check constraints (`units_status_consistent`, limit ≥ 1, stock ≥ 1, `ends_at > opens_at`), immediate foreign keys (a unit cannot point at a reservation that does not exist).
+- **Conditional `UPDATE … WHERE status = <from>`** as the state machine's transition (4), and for the single-use gift claim.
+
+Not relied on: `SERIALIZABLE`, SQL `now()` (time is `$now` from the injected clock), triggers, or anything outside the database for correctness (the in-process in-flight cap protects the pool, not an invariant).
+
+**Trade-off:** one database is the throughput ceiling and the single point of failure. Fine at 10k units and one instance (the four proofs pass on a laptop); Scale says what changes first.
+
 ## Authorization: who sees an order, and gifts
 
 **Options**
@@ -116,6 +156,8 @@ A `succeeded` webhook can arrive after the reservation lapsed (slow provider, de
 - `GET /gifts/:token` and `POST /gifts/:token/claim` need the recipient's login: the token is looked up by its hash **and** `recipient_id = me`, so a leaked link is a 404 for everyone else.
 - Claim is one statement: `UPDATE gift_claims SET used_at = $now WHERE token_hash = $h AND recipient_id = $me AND used_at IS NULL AND expires_at > $now` and the order is still `confirmed`. Ten parallel claims give one 200 and nine 409 `GIFT_ALREADY_CLAIMED`; at `expires_at` and after, 410 `GIFT_EXPIRED`. The read after zero rows only picks the error.
 - Expiry changes nothing else: units stay the recipient's and keep counting toward the limit, the purchase and receipt stay listed, and a claimed gift stays readable. Claiming moves no units; it marks the gift as received.
+
+**Deviation: a gift is addressed by email, not by player id.** The brief says "buy for another player ID". Players never see each other's ids (the API never returns them), so a player id would have to be shared outside the app; an email is what a player actually knows about a friend. The backend resolves it to the recipient's account inside the reserve (`giftEmail` in `ReserveRequest`), and from there on everything keys on the recipient's id (`holder_id`): limit, ownership, purchases, claim. An unknown email gets the same answer as a recipient at limit (see 2), so it cannot be used to find accounts. Chosen by the user at design time.
 
 **Trade-off:** the claim adds no ownership the recipient did not already have; it exists so the link is single-use and expires. A recipient who never logs in still owns the units, which is what the user asked for (visible right after confirm).
 
@@ -143,4 +185,81 @@ A `succeeded` webhook can arrive after the reservation lapsed (slow provider, de
 
 **Accepted window:** a reserve statement already running when the pause commits may still finish and succeed. That window is one statement long (milliseconds). Closing it would need `FOR SHARE` on the offer row in every reserve, which serialises reserves against admin writes on the hottest row of a live drop; not worth it for a window shorter than any human reaction.
 
-**UI half (estimate):** the back-office and drop pages show "Paused" within one poll interval (≤ 2 s). Marked `estimate` until the frontend (Tasks 15, 17) exists and it is measured.
+**UI half:** the admin who pauses sees "Paused" from the server's answer to the pause itself (the page shows that answer, never a guess). Every other open drop page, the player's `/drops/:id` and another admin's `/admin/drops/:id`, re-reads the offer every 5 s while the drop is live (`LIVE_REFRESH_MS` in `apps/frontend/src/features/drop/useDrop.ts`), so it shows "Paused" within one poll, ≤ 5 s plus a request. A player who clicks Reserve before that poll gets 409 `PAUSED`, and the page refetches at once. The UI lag is cosmetic: the API stops sales at commit.
+
+## Latency
+
+Measured on a laptop (Apple Silicon, Docker Desktop) against the compose stack with the seeded data (~261k unit rows), one backend instance, client on the same machine:
+
+| Request | Measured | Target in production (`estimate`) |
+|---|---|---|
+| `GET /offers?pageSize=24` (catalog page), 200 sequential | p50 6 ms, p95 9 ms | p95 < 50 ms at origin; < 20 ms from the CDN edge |
+| `GET /offers` with search + filters, 100 sequential | p50 4 ms, p95 11 ms | same |
+| `POST /reservations`, 1 unit, uncontended (150 players in turn, pooled 10k and numbered 300) | p50 7.5 ms, p95 11–12 ms | p95 < 100 ms |
+| `POST /reservations`, 300 players at once on 10k pooled units | all 300 succeed; p50 392 ms, p95 1.1 s | p95 < 300 ms behind a waiting room (Scale) |
+
+The burst number is the honest one: 300 requests share `POOL_MAX` = 30 connections, so most of the time is queueing for a connection, not SQL.
+
+**What threatens these targets**
+- **Pool exhaustion at drop opening:** every reserve holds a connection for two statements; a queue forms past 30 concurrent reserves per instance (the burst row above). The per-user in-flight cap (3) stops one player from taking the pool, not a crowd.
+- **The hot offer's rows:** all reserves of one drop scan the same `units_offer_status_idx` range and skip each other's locks; with thousands of concurrent requests the skipped-lock scanning grows, and a lapsed-hold heavy drop scans more rows per reserve.
+- **Holder lock queues:** many buyers gifting one recipient wait on one advisory lock.
+- **Checkout holds a connection during the provider call** (4): fine for a local mock, a real provider's latency would sit inside the transaction.
+- **Uncached catalog under a crowd:** at opening the catalog and drop page are read far more than reserve is called; today each read is a query (6).
+- **Polling:** each open drop page issues up to three requests every 5 s; 300k open pages would be ~180k requests/s of pure polling.
+
+## Scale: 300,000 players in the first 10 s of a 10,000-unit drop
+
+**What breaks first.** ~30k requests/s of reads (catalog, drop page, polls) and a few hundred thousand reserve attempts land on one backend and one Postgres. In order:
+1. **The connection pool**, long before CPU: 30 connections per instance, each reserve holding one for its two statements, the burst measured at p95 1.1 s with only 300 players (Latency). Requests time out while queueing.
+2. **The hot offer in Postgres:** 10k unit rows of one offer behind one index range; every reserve locks rows there and every poll counts them. Lock and scan contention, plus WAL from 10k updates, concentrate on one table range.
+3. **Reads that should never reach the database:** catalog and drop-page polling for 300k open tabs.
+4. **The in-process in-flight cap** stops working across several instances (it is per process).
+
+Only 10k of 300k players can succeed, so the goal is to refuse the other 290k cheaply and fairly, not to process them.
+
+**What I would change, in order of value**
+1. **Waiting room in front of the drop page:** players get a queue position at opening and are admitted at the rate the reserve path sustains (for example a few hundred per second); admission tokens are signed, so the reserve API rejects unadmitted calls at the edge. Turns a 10 s spike into a steady flow and makes "first come" fair.
+2. **CDN for the catalog and upcoming-drop pages** (6), and **push instead of polling** for live stock (SSE from a small fan-out service fed by a stock counter), so reads stop scaling with tab count.
+3. **RDS Proxy** in front of Postgres, more backend instances, and the in-flight cap and per-user rate limit moved to a shared store (ElastiCache) or the edge (WAF rate rules).
+4. **A Redis-backed reservation front for the hottest drops:** a Redis set of free unit ids (or a counter for pooled), `SPOP`/Lua per reserve with the per-player count in the same script, then an asynchronous write of the hold to Postgres, which stays the system of record for orders and payments. Postgres keeps the invariants it enforces today as a backstop (unique serial, status check), so a Redis bug can fail a sale but not oversell. Expiry then needs the clock-driven sweeper to return units to Redis. This is the change that costs most (two stores, reconciliation), so it comes after 1–3 show it is needed.
+5. **SQS between the payment provider and the webhook processor:** the webhook endpoint verifies the signature, enqueues and answers 200; workers process events with the same idempotent state machine (4). Provider retries no longer depend on our latency, and a confirmation burst cannot take reserve connections.
+6. Checkout calls the provider outside the transaction with an idempotency key (4).
+
+**AWS:** CloudFront (static app, cached catalog, waiting-room page) with AWS WAF (bot control, rate rules at drop opening); ALB; ECS Fargate services for the backend, the webhook workers and the SSE fan-out, autoscaled ahead of a scheduled drop; RDS PostgreSQL (Multi-AZ, a read replica for back-office reads and reporting) behind RDS Proxy; ElastiCache for Redis (waiting-room queue, shared rate limits, the reservation front); SQS (+ DLQ) for webhooks and refunds; CloudWatch alarms on pool wait, reserve p95 and webhook queue age.
+
+## Security
+
+**Baseline, as built (brief 3.1)**
+- **Webhook signature:** HMAC-SHA256 over the raw body with a timestamp, constant-time compare; unsigned, tampered or forged webhooks are recorded as `rejected` and change nothing (4). Proven by `webhook.test.ts`.
+- **Back office:** `@Roles('admin')` on every `/admin/*` route, checked in the API; a player session gets 403, no session 401. The UI hides it too, but the API is the control.
+- **Players never read each other's data:** ownership is part of the SQL of every player read, one identical 404 for not-yours, unknown and malformed ids (Authorization).
+- **Receipt ids:** 16 random bytes (128 bits), base64url, from `crypto.randomBytes`; the QR encodes only that id. Order ids are random UUIDs, never sequential.
+- **Gift claim tokens:** 32 random bytes; only the SHA-256 is stored; expire after `GIFT_CLAIM_TTL_HOURS` (72); single use by one conditional `UPDATE`; need the recipient's login.
+- **No secrets in the repo:** every variable has a dev default in `apps/backend/src/config/env.ts` and is listed in the `.env.example` files; the defaults (`dev-only-change-me`) are documented as non-secrets.
+- **Input validation:** every request body and query goes through a zod schema from `@dropvault/contracts` (400 `VALIDATION`); serials, quantities and price ranges are bounded; SQL is parameterised (Drizzle).
+- **Session:** a JWT (HS256, 12 h, `iat`/`exp` from the injected clock) in an `httpOnly`, `SameSite=Lax` cookie (`Secure` when served over https); passwords hashed with bcrypt; the same 401 for unknown email and wrong password. The browser talks to the API on its own origin through nginx, so CORS is not enabled.
+- **Test-only API** exists only with `CLOCK_MODE=controllable`, needs an admin, and the backend refuses to start that way with `NODE_ENV=production` (3).
+
+**Known gaps (accepted for the demo):** the session is stateless: the guard trusts the token's claims, so a role change or a logout (which only clears the cookie) does not revoke a token already issued before its 12 h expiry. Gift links land in application logs (Authorization and gifts). No signature max-age on webhooks (4: replay is harmless).
+
+**Before production**
+- Override every default secret (`JWT_SECRET`, `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`); the backend should refuse to start with `dev-only-change-me` under `NODE_ENV=production`. Secrets from AWS Secrets Manager.
+- Rate limits: login (per IP and per account, with backoff), reserve and checkout per user and per IP, shared across instances (WAF rate rules + ElastiCache).
+- Bot protection at drop opening: the waiting room with signed admission tokens, WAF Bot Control, a challenge for suspicious clients, one active session per account during a drop.
+- Revocable sessions: short-lived access token plus a server-side session or token version checked on role-sensitive routes, so logout and role changes take effect at once.
+- CSRF: `SameSite=Lax` covers cross-site POSTs to the API; add a CSRF token (or require a custom header) on state-changing routes and on login (login CSRF).
+- Gift links by email or in-game message, never in logs; log scrubbing for tokens and cookies.
+- Security headers (CSP, HSTS, frame-ancestors) on the frontend, request body size limits, audit log of admin actions (pause, limit edits).
+- Row-level security as a fail-closed backstop for player reads (Authorization).
+- Webhook endpoint reachable only from the provider's published IP ranges in addition to the signature.
+
+## AI workflow
+
+**How Claude was set up.** Claude Code was the only development tool. The repo carries its instructions: `CLAUDE.md` (what the system is, status, the invariants that are never traded for speed, deliverables); path-scoped rules in `.claude/rules/` (facts per workspace: stack, layout, commands, env); project skills in `.claude/skills/` (`nestjs-backend-conventions`, `react-frontend-conventions`, `maintaining-docs` with a `check-docs.sh` script, `maintaining-ai-log`, `create-pr-and-commit`, `verify-dropvault`); hooks (`.claude/hooks/`: every prompt captured for `AI_LOG.md`; every file Claude edits queued and its related tests run when Claude ends a turn, failures sent back to Claude; husky pre-commit related tests and pre-push typecheck + lint + all tests). MCP servers for current docs (Mantine, Context7).
+
+**How work ran.** One GitHub issue per plan task. Per task: brainstorm with me → a short design (I approved every design and made the product calls: Postgres only, row per unit, late payment fulfil-or-refund, gift by email, kill switch as the own capability) → plan → test-first implementation → a **fresh reviewer subagent** on the task's diff → fixes test-first → docs in the same commit → AI log. For the first design, a "builder check" subagent read the design as if it had to build it and asked what was missing.
+
+**Where Claude was wrong, and how it was caught.** In Task 9 Claude designed and implemented late payments (a `succeeded` webhook after the hold lapsed). Its design said: if the lapsed hold's units are still tagged with this reservation, nobody took them, so sell them as they are. All its own tests passed. A fresh Opus reviewer subagent, which had not written the code and read the diff against the invariants in `CLAUDE.md`, found that this path skipped every reserve guard: a player whose hold lapsed, who then made a **new** hold up to the limit, ended up owning 4 units at limit 2 when the old payment arrived, and a paused or ended drop still sold late. The bug was reproduced with a failing test before anything was fixed. The fix (commit `9d69a40`, test-first) sends every late payment through the full reserve statement, limit and drop window included, and made `refunded` orders terminal; the regression tests are in `test/integration/webhook.test.ts` ("a late payment never takes a player past the limit", pooled and numbered; "units untouched but the drop is paused / has ended → late_refunded"). The lesson: the implementer's own tests encoded the implementer's assumption ("untouched units are safe to sell"), so they could not catch it; a reviewer that did not share the assumption could. That is why no task was closed on its own green tests, only after a fresh review.
+
+A second, earlier catch: the builder check on the first design made checkout lock the reservation row (two parallel checkouts would each have created a provider payment), added the "second payment of an already confirmed order is refunded" path, and moved refund calls out of the webhook transaction, all before any code existed.

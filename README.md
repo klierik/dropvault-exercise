@@ -48,12 +48,23 @@ The proof tests talk HTTP only to `API_URL` (default `http://localhost:3000`) an
 3. The same `succeeded` webhook ×3, then a late `failed` → one confirmed order, stock sold once.
 4. A hold lapses on the controlled clock (no real waiting) → another player reserves the units; the late payment is refunded.
 
+The proofs add their own drops (titled `proof …`) to the catalog; run setup command 2 again to get the clean demo data back.
+
+In Claude Code, the `verify-dropvault` skill (`.claude/skills/verify-dropvault/SKILL.md`; ask Claude to "verify DropVault") checks the stack is up and seeded, runs the four proofs and prints a pass/fail table with the stock numbers.
+
 ### Test-only API (dev stack only)
 
 The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*` (clock advance, sweep, load-player sessions, reseed at the controlled time). Every route needs an admin session. A backend with the default `CLOCK_MODE=system` has none of these routes, and one with `NODE_ENV=production` (the image's default; compose sets `development`) refuses to start with `CLOCK_MODE=controllable`.
 
 ## What was cut
 
-- **Frontend pages:** the foundation (login, role-aware shell, themed UI layer, server-clock countdowns) the catalog (combinable filters kept in the URL, date-time range picker) and the buy path (drop page with a keyboard serial picker, reservation countdown, pay on the mock, a return page that waits for the webhook and offers a retry after a failed payment, My reservations for ongoing holds) My purchases (receipt QR), gift claim and the back office (create drops, live stock, kill switch, limit/TTL edit, orders with webhook history) are built. Gift links are not emailed: the backend logs them (`docker compose logs backend | grep GIFT_CLAIM_LINK`). The API is complete and covered by tests.
-- Optional brief features (live stock for players, stock meter, manual refund, waiting room): not built.
-- Row-level security in Postgres: considered and deferred (`DECISIONS.md`, authorization); ownership is filtered in SQL and proven by tests.
+Everything in the brief's "Must work" row is built and demoable: catalog with combinable filters (kept in the URL) and the date-time range filter, reservation with a server-clock countdown and expiry, checkout confirmed only by the signed mock webhook, per-player limit from the drop's config, login with My purchases and receipt QR, gifting with a one-time claim link, back office, two-command setup, the verify skill and the four proof tests. The optional items from brief §5:
+
+- **Live stock for players:** polling only. The drop page re-reads stock, the serial grid and the player's remaining limit every 5 s while the drop is live; no SSE or WebSocket. Push would save requests at scale (see `DECISIONS.md`, Scale), not change correctness.
+- **Stock meter component:** not built. The back office shows available / reserved / sold as three numbers, polled every 2 s while live.
+- **Manual refund from the back office:** not built. Refunds happen only automatically (a late payment that cannot be fulfilled, or a second payment of an order that is already confirmed). It would need an admin endpoint, a decision on whether units go back to stock, and a guard against refunding twice.
+- **Virtual queue / waiting room:** not built; described as the first change in `DECISIONS.md`, Scale.
+- **Back-office extras:** pause / resume (the kill switch) is built and is the proposed own capability; limit and TTL can be edited on a live drop. Add stock mid-drop, a sales chart per minute, CSV export and fraud flags: not built.
+- **Player extras** (wishlist and notify-on-drop, bundle discounts, receipt email): not built.
+- **Gift link delivery:** the backend logs the link instead of sending mail (no mail catcher): `docker compose logs backend | grep GIFT_CLAIM_LINK`. The gift is addressed by the recipient's email, not a player id (`DECISIONS.md`, Authorization and gifts).
+- **Row-level security in Postgres:** considered and deferred (`DECISIONS.md`, Authorization and gifts); ownership is filtered in SQL and proven by tests.
