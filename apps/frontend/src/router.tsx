@@ -3,6 +3,8 @@ import { Layout } from './app/Layout';
 import { Placeholder } from './app/Placeholder';
 import { CatalogPage } from './features/catalog/CatalogPage';
 import { DropPage } from './features/drop/DropPage';
+import { OrderReturnPage } from './features/checkout/OrderReturnPage';
+import { ReservationPage } from './features/checkout/ReservationPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RoleRoute } from './features/auth/RoleRoute';
@@ -18,6 +20,8 @@ export const routes: RouteObject[] = [
       {
         element: <ProtectedRoute />,
         children: [
+          { path: 'reservations/:id', element: <ReservationPage /> },
+          { path: 'orders/:id/return', element: <OrderReturnPage /> },
           { path: 'purchases', element: <Placeholder title="My purchases" /> },
           {
             element: <RoleRoute role="admin" />,
