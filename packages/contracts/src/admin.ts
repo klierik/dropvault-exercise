@@ -144,3 +144,23 @@ export interface SweepResult {
   /** refund_pending payments refunded at the provider. */
   refunded: number;
 }
+
+// Test-only API (/__test/*): served only by a CLOCK_MODE=controllable backend, admin session required.
+
+/** Body of POST /__test/clock/advance. Forward only, at most 30 days per call. */
+export const AdvanceClockRequest = z.strictObject({ ms: z.int().min(0).max(30 * 24 * 3600 * 1000) });
+export type AdvanceClockRequest = z.output<typeof AdvanceClockRequest>;
+
+/** Body of POST /__test/sessions: sessions for the first `count` seeded load-NNN players. */
+export const MintSessionsRequest = z.strictObject({ count: z.int().min(1).max(600) });
+export type MintSessionsRequest = z.output<typeof MintSessionsRequest>;
+
+export interface TestClockView {
+  now: string;
+  offsetMs: number;
+}
+
+export interface MintedSessions {
+  /** `cookie` is the `dv_session=<jwt>` pair, ready for a Cookie header. Fewer than asked if fewer are seeded. */
+  sessions: { email: string; cookie: string }[];
+}

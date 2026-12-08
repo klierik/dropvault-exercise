@@ -45,6 +45,9 @@ src/            main.ts, app.module.ts, health.controller.ts
   sweeper/                SweeperService.runOnce(): locks lapsed 'held' reservations FOR UPDATE SKIP LOCKED, frees their units, marks them and their
                           awaiting_payment orders 'expired', then RefundService.flushPending(); bookkeeping only. Interval SWEEP_INTERVAL_MS,
                           started in main.ts (never in bootTestApp; tests call runOnce)
+  test-api/               imported only when CLOCK_MODE=controllable; @Roles('admin'), 404 unless CLOCK is a ControllableClock:
+                          GET /__test/clock, POST /__test/clock/advance {ms} | reset, POST /__test/sweep, POST /__test/sessions {count ≤ 600} (load-* players),
+                          POST /__test/seed (runSeed at the controlled now; wipes users)
   orders/                 GET /orders/:id (buyer any status, gift recipient confirmed only, else 404), GET /me/purchases;
                           GET /gifts/:token, POST /gifts/:token/claim (recipient only, else 404; unclaimed past expiry 410; single use by one conditional UPDATE, repeat 409);
                           orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)
@@ -53,7 +56,7 @@ src/            main.ts, app.module.ts, health.controller.ts
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
-  helpers/                app.ts bootTestApp({ extraControllers? }) → { app, clock, db, provider: FakePaymentProvider (fake-provider.ts), close }, login.ts insertUser + loginAs,
+  helpers/                app.ts bootTestApp({ extraControllers?, testApi? }) → { app, clock, db, provider: FakePaymentProvider (fake-provider.ts), close }, login.ts insertUser + loginAs,
                           webhook.ts postWebhook, paidReservation, confirmedPurchase (→ giftToken from the log line),
                           factories.ts createGame(db, name?), createOffer(db, now, overrides? incl. gameId/category/description) + createPlayer(t, email?, role?) (session signed, no HTTP login)
 ```
