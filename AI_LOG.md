@@ -768,3 +768,33 @@ add context7 MCP
 commit MCP
 ```
 → After sign-in, the hosted TanStack server offered only `npm_stats`; on the user's choice Claude dropped it (context7 covers TanStack docs) and committed `.mcp.json` with `mantine` and `context7`, plus a CLAUDE.md line.
+
+## Session 17 — 2026-12-08 · Task 13: frontend foundation
+
+Ran alongside Session 16 (MCP setup) in a second terminal; the times interleave.
+
+### 17.1 · 10:55 UTC
+```text
+/brainstorming Виконай "Task #13", оновлюй статус задачі в процесі виконання
+```
+→ Claude read issue #13, the plan, the frontend skill and the backend (no `/api` prefix, `X-Server-Now` on every response, `FRONTEND_URL` on :5173) and asked one open question: how the frontend runs in compose (nginx, `vite preview`, or the Vite dev server).
+
+### 17.2 · 11:08 UTC
+```text
+A) nginx
+
+А також використай останю версію Mantine
+```
+→ Claude checked npm (Mantine 9.9.0, needs React ≥ 19.2) and wrote the short design: Mantine 9 instead of the plan's 8, nginx serving the SPA and proxying `/api/` with the prefix stripped, same-origin cookie, `next` limited to in-app paths.
+
+### 17.3 · 11:12 UTC
+```text
+Затверджую, пиши план
+```
+→ Implementation plan in four tasks (scaffold + API client + server clock; themed UI layer; auth, routes, shell; nginx in compose + docs) with five Review Focus cases (logged-out 401, open redirect, skewed browser clock, backend down behind nginx, deep-link reload).
+
+### 17.4 · 11:15 UTC
+```text
+native
+```
+→ Claude implemented the four tasks itself with TDD (commits f265ebd, a8672ba, 0a2af2c, 479298e), then a fresh reviewer checked the whole branch. It found that any `/me` failure, not only 401, sent users to the login page, and that `safeNext` let `/\t/host` through; both were fixed with failing tests first (81ca009). Proof tests 5/5 against the stack with the new frontend service.
