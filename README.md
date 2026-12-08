@@ -54,6 +54,6 @@ The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*
 
 ## What was cut
 
-- **Frontend pages:** only the foundation is built (login, role-aware shell, themed UI layer, server-clock countdowns). Catalog, drop page with serial picker, checkout, purchases and back office show placeholders for now. The API is complete and covered by tests.
+- **Frontend pages:** the foundation (login, role-aware shell, themed UI layer, server-clock countdowns) and the catalog (combinable filters kept in the URL, date-time range picker) are built. Drop page with serial picker, checkout, purchases and back office show placeholders for now. The API is complete and covered by tests.
 - Optional brief features (live stock for players, stock meter, manual refund, waiting room): not built.
 - Row-level security in Postgres: considered and deferred (`DECISIONS.md`, authorization); ownership is filtered in SQL and proven by tests.

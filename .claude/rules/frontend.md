@@ -5,7 +5,7 @@ paths:
 
 # apps/frontend
 
-Status: Task 13 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose. Catalog, drop, checkout, purchases and back-office pages are placeholders until Tasks 14–17.
+Status: Task 14 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker. Drop, checkout, purchases and back-office pages are placeholders until Tasks 15–17.
 
 How to write code here (src/ui layer, API client, server clock, URL filters, tests): the `react-frontend-conventions` skill. This file holds the facts.
 
@@ -14,7 +14,7 @@ How to write code here (src/ui layer, API client, server clock, URL filters, tes
 - Vite 8 + React 19, React Router 8 (`react-router` package), TanStack Query 5.
 - Mantine 9 (`@mantine/core`, `hooks`, `dates`, `notifications`; `dayjs`) behind the own themed layer in `src/ui`; `qrcode` for receipts. Mantine docs: the `mantine` MCP server (v9 differs from v8, e.g. `Text` has no `color`, use `c`).
 - `@dropvault/contracts` resolved from its TypeScript sources (`source` condition in `vite.config.ts` and `tsconfig.json`); no contracts build needed.
-- Vitest + Testing Library + jsdom (`src/test-setup.ts` stubs `matchMedia`/`ResizeObserver` for Mantine).
+- Vitest + Testing Library + jsdom (`src/test-setup.ts` stubs `matchMedia`/`ResizeObserver` for Mantine); tests run with `TZ=America/New_York` (`vite.config.ts`) so local-vs-UTC mistakes fail.
 - ESLint: `@mantine/*` imports are an error outside `src/ui/**`.
 
 ## Layout
@@ -26,8 +26,10 @@ src/
   api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock.syncNow
   api/server-clock.ts     createServerClock(localNow) → sync/syncNow/now/subscribe, serverClock, useServerNow(intervalMs = 1000); the only reader of local time
   ui/                     theme.ts (primary "vault" violet, "ember" accent), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
+  ui/DateTimeRangePicker/ custom: one trigger + popover (range calendar, from/to time), draft until Apply, emits ISO UTC, shows the browser zone
   app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
                           query-client.ts (any 401 from a query/mutation → session null → login), test-app.tsx (renderApp(path), stubApi(replies))
+  features/catalog/       CatalogPage (`/`), Filters, useOffers / useGames, query-params.ts (filters ⇄ URL, same keys as GET /offers; invalid keys dropped)
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```

@@ -5,48 +5,54 @@ import { ADMIN, PLAYER, renderApp, stubApi, UNAUTHENTICATED } from '../../app/te
 
 afterEach(() => vi.unstubAllGlobals());
 
+// `/` is the catalog: give it an empty answer so these tests see auth behaviour, not a catalog error.
+const CATALOG = {
+  'GET /offers': { status: 200, body: { items: [], total: 0, page: 1, pageSize: 24 } },
+  'GET /games': { status: 200, body: [] },
+};
+
 describe('session and role routes', () => {
   it('a logged-out visitor sees the public page, not an error (GET /me → 401 means no session)', async () => {
-    stubApi({ 'GET /me': UNAUTHENTICATED });
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED });
     renderApp('/');
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('a protected page sends a logged-out visitor to /login?next=<path>', async () => {
-    stubApi({ 'GET /me': UNAUTHENTICATED });
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED });
     const { router } = renderApp('/purchases');
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(router.state.location.search).toBe('?next=%2Fpurchases');
   });
 
   it('a protected page shows an error, not the login form, when /me fails for another reason (backend down)', async () => {
-    stubApi({ 'GET /me': { status: 502, raw: '<html>Bad Gateway</html>' } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 502, raw: '<html>Bad Gateway</html>' } });
     const { router } = renderApp('/purchases');
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load/i);
     expect(router.state.location.pathname).toBe('/purchases');
   });
 
   it('a player opening the back office gets Forbidden', async () => {
-    stubApi({ 'GET /me': { status: 200, body: PLAYER } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: PLAYER } });
     renderApp('/admin');
     expect(await screen.findByRole('heading', { name: /no access/i })).toBeInTheDocument();
   });
 
   it('nav follows the role: player sees My purchases, admin sees Back office', async () => {
-    stubApi({ 'GET /me': { status: 200, body: PLAYER } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: PLAYER } });
     const player = renderApp('/');
     expect(await screen.findByRole('link', { name: 'My purchases' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back office' })).not.toBeInTheDocument();
     player.unmount();
 
-    stubApi({ 'GET /me': { status: 200, body: ADMIN } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: ADMIN } });
     renderApp('/');
     expect(await screen.findByRole('link', { name: 'Back office' })).toBeInTheDocument();
   });
 
   it('logging in goes to the next path; a hostile next goes home', async () => {
-    stubApi({ 'GET /me': UNAUTHENTICATED, 'POST /auth/login': { status: 200, body: PLAYER } });
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED, 'POST /auth/login': { status: 200, body: PLAYER } });
     const { router } = renderApp('/login?next=%2F%2Fevil.example');
     await userEvent.type(await screen.findByLabelText(/email/i), 'player1@dropvault.test');
     await userEvent.type(screen.getByLabelText(/^password/i), 'dropvault');
@@ -55,7 +61,7 @@ describe('session and role routes', () => {
   });
 
   it('wrong credentials show a message and stay on the login page', async () => {
-    stubApi({ 'GET /me': UNAUTHENTICATED, 'POST /auth/login': UNAUTHENTICATED });
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED, 'POST /auth/login': UNAUTHENTICATED });
     renderApp('/login');
     await userEvent.type(await screen.findByLabelText(/email/i), 'player1@dropvault.test');
     await userEvent.type(screen.getByLabelText(/^password/i), 'nope');
@@ -64,7 +70,7 @@ describe('session and role routes', () => {
   });
 
   it('logging out clears the session and lands on /login', async () => {
-    stubApi({ 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 204 } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 204 } });
     const { router } = renderApp('/purchases');
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
@@ -72,7 +78,7 @@ describe('session and role routes', () => {
   });
 
   it('a failed logout keeps the user logged in and says so (the cookie is still there)', async () => {
-    stubApi({ 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 502, raw: '<html>Bad Gateway</html>' } });
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 502, raw: '<html>Bad Gateway</html>' } });
     const { router } = renderApp('/purchases');
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('Could not log out. Try again.')).toBeInTheDocument();
@@ -81,7 +87,7 @@ describe('session and role routes', () => {
   });
 
   it('an unknown path shows Not found', async () => {
-    stubApi({ 'GET /me': UNAUTHENTICATED });
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED });
     renderApp('/no-such-page');
     expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
   });

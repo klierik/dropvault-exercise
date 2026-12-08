@@ -1,0 +1,107 @@
+import { CATEGORIES, DROP_STATES, type Category, type DropState } from '@dropvault/contracts';
+import { useState } from 'react';
+import {
+  DateTimeRangePicker,
+  MultiSelect,
+  PriceRange,
+  type PriceRangeValue,
+  Select,
+  SimpleGrid,
+  TextInput,
+  useDebouncedCallback,
+} from '../../ui';
+import type { CatalogFilters, CatalogSort } from './query-params';
+import { useGames } from './useOffers';
+
+const CATEGORY_LABELS: Record<Category, string> = {
+  currency_pack: 'Currency pack',
+  skin: 'Skin',
+  bundle: 'Bundle',
+  battle_pass: 'Battle pass',
+};
+const STATE_LABELS: Record<DropState, string> = { upcoming: 'Upcoming', live: 'Live', sold_out: 'Sold out', ended: 'Ended' };
+const SORT_OPTIONS: { value: CatalogSort; label: string }[] = [
+  { value: 'opens_at', label: 'Opening time' },
+  { value: 'price', label: 'Price: low to high' },
+  { value: '-price', label: 'Price: high to low' },
+];
+const TYPING_DELAY_MS = 300;
+
+/**
+ * Every control reads `value` (the URL) and reports a whole next filter set. Search and price keep a
+ * local copy while typing and report after a pause, so each keystroke is not a request.
+ */
+export function Filters({ value, onChange }: { value: CatalogFilters; onChange: (next: CatalogFilters) => void }) {
+  const games = useGames();
+
+  const [search, setSearch] = useState(value.q ?? '');
+  const [price, setPrice] = useState<PriceRangeValue>([value.priceMin, value.priceMax]);
+  // Back/forward or "Clear filters" changes the URL under the inputs: take the new value.
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    if (value.q !== seen.q) setSearch(value.q ?? '');
+    if (value.priceMin !== seen.priceMin || value.priceMax !== seen.priceMax) setPrice([value.priceMin, value.priceMax]);
+  }
+
+  const pushSearch = useDebouncedCallback((q: string) => onChange({ ...value, q: q.trim() || null }), TYPING_DELAY_MS);
+  const pushPrice = useDebouncedCallback(
+    ([priceMin, priceMax]: PriceRangeValue) => onChange({ ...value, priceMin, priceMax }),
+    TYPING_DELAY_MS,
+  );
+
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+      <TextInput
+        label="Search"
+        placeholder="Title"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.currentTarget.value);
+          pushSearch(e.currentTarget.value);
+        }}
+      />
+      <MultiSelect
+        label="Games"
+        placeholder={value.gameIds.length ? undefined : 'All games'}
+        data={(games.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
+        value={value.gameIds}
+        onChange={(gameIds) => onChange({ ...value, gameIds })}
+      />
+      <Select
+        label="Category"
+        placeholder="All categories"
+        clearable
+        data={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+        value={value.category}
+        onChange={(c) => onChange({ ...value, category: (c as Category | null) ?? null })}
+      />
+      <Select
+        label="State"
+        placeholder="Any state"
+        clearable
+        data={DROP_STATES.map((s) => ({ value: s, label: STATE_LABELS[s] }))}
+        value={value.state}
+        onChange={(s) => onChange({ ...value, state: (s as DropState | null) ?? null })}
+      />
+      <PriceRange
+        value={price}
+        onChange={(next) => {
+          setPrice(next);
+          pushPrice(next);
+        }}
+      />
+      <DateTimeRangePicker
+        label="Opens"
+        value={{ from: value.opensFrom, to: value.opensTo }}
+        onChange={({ from, to }) => onChange({ ...value, opensFrom: from, opensTo: to })}
+      />
+      <Select
+        label="Sort"
+        data={SORT_OPTIONS}
+        value={value.sort}
+        onChange={(s) => onChange({ ...value, sort: (s as CatalogSort | null) ?? 'opens_at' })}
+      />
+    </SimpleGrid>
+  );
+}

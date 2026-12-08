@@ -24,3 +24,4 @@ export { FormField } from './FormField';
 export { QrCode } from './QrCode';
 export { formatPrice } from './format';
 export { DateTimeRangePicker, type DateTimeRange } from './DateTimeRangePicker/DateTimeRangePicker';
+export { useDebouncedCallback } from '@mantine/hooks';
