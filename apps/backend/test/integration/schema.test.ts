@@ -103,6 +103,13 @@ describe('schema constraints', () => {
     });
   });
 
+  it('player order reads are indexed: orders by buyer and by holder, units by order', async () => {
+    const { rows } = await t.db.execute<{ indexname: string }>(
+      sql`select indexname from pg_indexes where indexname in ('orders_buyer_idx', 'orders_holder_idx', 'units_order_idx') order by 1`,
+    );
+    expect(rows.map((r) => r.indexname)).toEqual(['orders_buyer_idx', 'orders_holder_idx', 'units_order_idx']);
+  });
+
   it('a second bootTestApp starts from empty tables', async () => {
     const again = await bootTestApp();
     try {

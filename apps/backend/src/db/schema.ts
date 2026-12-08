@@ -95,27 +95,32 @@ export const reservations = pgTable('reservations', {
   createdAt: tstz('created_at').notNull(),
 });
 
-export const orders = pgTable('orders', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  reservationId: uuid('reservation_id')
-    .notNull()
-    .unique()
-    .references(() => reservations.id),
-  offerId: uuid('offer_id')
-    .notNull()
-    .references(() => offers.id),
-  buyerId: uuid('buyer_id')
-    .notNull()
-    .references(() => users.id),
-  holderId: uuid('holder_id')
-    .notNull()
-    .references(() => users.id),
-  qty: integer('qty').notNull(),
-  status: orderStatus('status').notNull(),
-  receiptId: text('receipt_id').unique(),
-  createdAt: tstz('created_at').notNull(),
-  confirmedAt: tstz('confirmed_at'),
-});
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .unique()
+      .references(() => reservations.id),
+    offerId: uuid('offer_id')
+      .notNull()
+      .references(() => offers.id),
+    buyerId: uuid('buyer_id')
+      .notNull()
+      .references(() => users.id),
+    holderId: uuid('holder_id')
+      .notNull()
+      .references(() => users.id),
+    qty: integer('qty').notNull(),
+    status: orderStatus('status').notNull(),
+    receiptId: text('receipt_id').unique(),
+    createdAt: tstz('created_at').notNull(),
+    confirmedAt: tstz('confirmed_at'),
+  },
+  // My purchases reads by buyer or by holder (orders/orders.repository.ts).
+  (t) => [index('orders_buyer_idx').on(t.buyerId), index('orders_holder_idx').on(t.holderId)],
+);
 
 // One row per unit: the source of truth for availability (§5.2).
 export const units = pgTable(

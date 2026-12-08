@@ -110,18 +110,19 @@ export class OrdersRepository {
     return rows.map(toRow);
   }
 
-  /** The gift behind a claim token, only for its recipient. Tokens are looked up by their SHA-256 alone. */
+  /** The gift behind a claim token, only for its recipient and only while its order is confirmed. Tokens are looked up by their SHA-256 alone. */
   async findGiftForRecipient(db: Db, tokenHash: string, recipientId: string): Promise<OrderRow | null> {
     const { rows } = await db.execute<RawOrder>(sql`${ORDER_SELECT}
-      where g.token_hash = ${tokenHash} and g.recipient_id = ${recipientId}`);
+      where g.token_hash = ${tokenHash} and g.recipient_id = ${recipientId} and o.status = 'confirmed'`);
     return rows[0] ? toRow(rows[0]) : null;
   }
 
-  /** Single use (design spec §9): one conditional UPDATE; false when not this recipient's, already used or expired. */
+  /** Single use (design spec §9): one conditional UPDATE; false when not this recipient's, not confirmed, already used or expired. */
   async claimGift(db: Db, tokenHash: string, recipientId: string, now: Date): Promise<boolean> {
     const { rows } = await db.execute<{ id: string }>(sql`
       update gift_claims set used_at = ${now}
       where token_hash = ${tokenHash} and recipient_id = ${recipientId} and used_at is null and expires_at > ${now}
+        and exists (select 1 from orders o where o.id = gift_claims.order_id and o.status = 'confirmed')
       returning id`);
     return rows.length === 1;
   }

@@ -162,6 +162,15 @@ describe('gifts', () => {
       expect(res.body.error.code).toBe('GIFT_EXPIRED');
     });
 
+    it('a gift whose order is no longer confirmed → GET and claim 404, nothing claimed', async () => {
+      const { recipient, orderId, token } = await gift();
+      await t.db.execute(sql`update orders set status = 'refunded' where id = ${orderId}`);
+
+      expect((await view(recipient.cookie, token)).status).toBe(404);
+      expect((await claim(recipient.cookie, token)).status).toBe(404);
+      expect(await usedAt(orderId)).toBeNull();
+    });
+
     it('claimed, then 72 h + 1 s → GET still 200 (the receipt stays readable)', async () => {
       const { recipient, token } = await gift();
       expect((await claim(recipient.cookie, token)).status).toBe(200);
