@@ -653,3 +653,23 @@ fix minor issues
 так, пуш і коментар в issue та онови статус
 ```
 → Pushed `develop` (pre-push: typecheck, lint, full suite), commented the commits and checks on issue #10 and closed it as done.
+
+## Session 14 — 2026-12-08 · Task 11: admin orders, sweeper, test-only API
+
+### 14.1 · 09:39 UTC
+```text
+/brainstorming Виконай "Task #11", оновлюй статус задачі в процесі виконання
+```
+→ Read issue #11, the plan, spec §6.3/§8 and the webhook/refund code; found the issue lacked the plan's `/__test/seed` line and that a bare `UPDATE units … WHERE reserved_until <= $now` sweeper could free units a confirming webhook is about to sell. Proposed one design: sweeper locks lapsed reservations `FOR UPDATE SKIP LOCKED`, admin list as a page object, test API mounted only under `CLOCK_MODE=controllable`, status ticked in the issue as steps finish.
+
+### 14.2 · 09:42 UTC
+```text
+Так, затверджую, продовжуй
+```
+→ Wrote the short design (approaches, eight calls incl. the recorded TTL-boundary trade-off) and a four-task plan with a Review Focus of five cases: sweeper vs a locked reservation, nothing lapsed / second run, late webhook after a sweep, bad test-API bodies, admin list paging edges.
+
+### 14.3 · 09:44 UTC
+```text
+Native, продовжуй
+```
+→ Executed inline with TDD: `feat(admin)` order history with payments and webhook events, `feat(sweeper)` expiry bookkeeping and refund retry (unit release kept in `InventoryRepository`, the only writer of units), `feat(test-api)` clock/sweep/sessions/seed endpoints, `docs:` DECISIONS §3; ticked issue #11 steps and #11 in #1. A fresh reviewer found no critical issues; one important (stated lock order did not match the code) fixed in `fix(sweeper)`, four minors deferred.
