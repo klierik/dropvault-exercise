@@ -23,5 +23,6 @@ export { AppShell, type NavItem } from './AppShell';
 export { FormField } from './FormField';
 export { QrCode } from './QrCode';
 export { formatPrice } from './format';
+export { SerialPicker, type SerialPickerProps } from './SerialPicker/SerialPicker';
 export { DateTimeRangePicker, type DateTimeRange } from './DateTimeRangePicker/DateTimeRangePicker';
 export { useDebouncedCallback } from '@mantine/hooks';

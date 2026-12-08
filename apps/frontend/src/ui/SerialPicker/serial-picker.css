@@ -1,0 +1,96 @@
+/* SerialPicker: every state differs by colour AND pattern/mark, so it reads without colour vision. */
+.sp-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sp-row {
+  display: grid;
+  grid-template-columns: repeat(var(--sp-columns), minmax(2.5rem, 1fr));
+  gap: 4px;
+}
+
+.sp-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  border: 1px solid var(--mantine-color-gray-4);
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  cursor: pointer;
+}
+
+.sp-cell:focus-visible {
+  outline: 3px solid var(--mantine-color-ember-6);
+  outline-offset: 2px;
+}
+
+.sp-mark {
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+/* free: plain */
+.sp-free {
+  background: var(--mantine-color-white);
+  color: var(--mantine-color-black);
+}
+
+.sp-free:hover {
+  border-color: var(--mantine-color-vault-5);
+}
+
+/* selected: filled with a check mark */
+.sp-selected {
+  background: var(--mantine-color-vault-7);
+  border-color: var(--mantine-color-vault-9);
+  color: var(--mantine-color-white);
+  font-weight: 700;
+}
+
+/* reserved by you: dotted border, dot mark */
+.sp-reserved_by_me {
+  background: var(--mantine-color-vault-0);
+  border: 2px dotted var(--mantine-color-vault-7);
+  color: var(--mantine-color-vault-9);
+  cursor: default;
+}
+
+/* reserved by others: diagonal stripes */
+.sp-reserved_by_others {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--mantine-color-ember-0),
+    var(--mantine-color-ember-0) 4px,
+    var(--mantine-color-ember-2) 4px,
+    var(--mantine-color-ember-2) 8px
+  );
+  color: var(--mantine-color-ember-9);
+  cursor: not-allowed;
+}
+
+/* sold: cross-hatch, cross mark, struck number */
+.sp-sold {
+  background:
+    repeating-linear-gradient(45deg, transparent, transparent 5px, var(--mantine-color-gray-4) 5px, var(--mantine-color-gray-4) 6px),
+    repeating-linear-gradient(-45deg, var(--mantine-color-gray-1), var(--mantine-color-gray-1) 5px, var(--mantine-color-gray-4) 5px, var(--mantine-color-gray-4) 6px);
+  color: var(--mantine-color-gray-6);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.sp-swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--mantine-color-gray-4);
+  border-radius: 3px;
+}
