@@ -6,7 +6,7 @@ const DEV_SECRET = 'dev-only-change-me';
 
 const EnvSchema = z
   .object({
-    // Only 'production' changes anything here: it forbids the controllable clock (see the refine below).
+    // Only 'production' changes anything here: it forbids the controllable clock and the dev-only secrets (refines below).
     NODE_ENV: z.string().default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_URL: z.url().default('postgres://dropvault:dropvault@localhost:5432/dropvault'),
@@ -37,7 +37,18 @@ const EnvSchema = z
   .refine((e) => !(e.NODE_ENV === 'production' && e.CLOCK_MODE === 'controllable'), {
     path: ['CLOCK_MODE'],
     message: 'controllable is not allowed when NODE_ENV=production',
+  })
+  // The dev defaults are public: with them anyone could sign an admin JWT or a payment.succeeded webhook.
+  .superRefine((e, ctx) => {
+    if (e.NODE_ENV !== 'production') return;
+    for (const key of SECRET_KEYS) {
+      if (e[key] === DEV_SECRET) {
+        ctx.addIssue({ code: 'custom', path: [key], message: `must be set to a real secret when NODE_ENV=production` });
+      }
+    }
   });
+
+const SECRET_KEYS = ['JWT_SECRET', 'WEBHOOK_SECRET', 'PAYMENT_MOCK_API_KEY'] as const;
 
 export type Env = z.infer<typeof EnvSchema>;
 

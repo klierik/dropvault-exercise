@@ -238,7 +238,7 @@ Only 10k of 300k players can succeed, so the goal is to refuse the other 290k ch
 - **Players never read each other's data:** ownership is part of the SQL of every player read, one identical 404 for not-yours, unknown and malformed ids (Authorization).
 - **Receipt ids:** 16 random bytes (128 bits), base64url, from `crypto.randomBytes`; the QR encodes only that id. Order ids are random UUIDs, never sequential.
 - **Gift claim tokens:** 32 random bytes; only the SHA-256 is stored; expire after `GIFT_CLAIM_TTL_HOURS` (72); single use by one conditional `UPDATE`; need the recipient's login.
-- **No secrets in the repo:** every variable has a dev default in `apps/backend/src/config/env.ts` and is listed in the `.env.example` files; the defaults (`dev-only-change-me`) are documented as non-secrets.
+- **No secrets in the repo:** every variable has a dev default in `apps/backend/src/config/env.ts` and is listed in the `.env.example` files; the defaults (`dev-only-change-me`) are documented as non-secrets, and the backend refuses to start with any of them under `NODE_ENV=production` (`env.ts`, proven by `env.test.ts`).
 - **Input validation:** every request body and query goes through a zod schema from `@dropvault/contracts` (400 `VALIDATION`); serials, quantities and price ranges are bounded; SQL is parameterised (Drizzle).
 - **Session:** a JWT (HS256, 12 h, `iat`/`exp` from the injected clock) in an `httpOnly`, `SameSite=Lax` cookie; `Secure` is set only when `PUBLIC_API_URL` is https, and that URL is the backend's address for the mock's webhooks (`http://backend:3000` in compose), not the browser origin, so it is off in the demo (pre-production list); passwords hashed with bcrypt; the same 401 for unknown email and wrong password. The browser talks to the API on its own origin through nginx, so CORS is not enabled.
 - **Test-only API** exists only with `CLOCK_MODE=controllable`, needs an admin, and the backend refuses to start that way with `NODE_ENV=production` (3).
@@ -247,7 +247,7 @@ Only 10k of 300k players can succeed, so the goal is to refuse the other 290k ch
 
 **Before production**
 - Tie the cookie's `Secure` flag to the browser-facing origin (or always set it outside local dev) instead of `PUBLIC_API_URL`.
-- Override every default secret (`JWT_SECRET`, `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`); the backend should refuse to start with `dev-only-change-me` under `NODE_ENV=production`. Secrets from AWS Secrets Manager.
+- Secrets (`JWT_SECRET`, `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`) from AWS Secrets Manager; the start-up refusal of the dev defaults is already built.
 - Rate limits: login (per IP and per account, with backoff), reserve and checkout per user and per IP, shared across instances (WAF rate rules + ElastiCache).
 - Bot protection at drop opening: the waiting room with signed admission tokens, WAF Bot Control, a challenge for suspicious clients, one active session per account during a drop.
 - Revocable sessions: short-lived access token plus a server-side session or token version checked on role-sensitive routes, so logout and role changes take effect at once.

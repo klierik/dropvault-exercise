@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../../src/config/env.js';
 
 const base = { DATABASE_URL: 'postgres://x' };
+const realSecrets = { JWT_SECRET: 'j'.repeat(32), WEBHOOK_SECRET: 'w'.repeat(32), PAYMENT_MOCK_API_KEY: 'k'.repeat(32) };
+const prod = { ...base, ...realSecrets, NODE_ENV: 'production' };
 
 describe('parseEnv', () => {
   it('applies defaults', () => {
@@ -25,10 +27,19 @@ describe('parseEnv', () => {
   });
 
   it('refuses the controllable clock (and its /__test API) in production', () => {
-    expect(() => parseEnv({ ...base, NODE_ENV: 'production', CLOCK_MODE: 'controllable' })).toThrow(/CLOCK_MODE/);
-    expect(parseEnv({ ...base, NODE_ENV: 'production' }).CLOCK_MODE).toBe('system');
+    expect(() => parseEnv({ ...prod, CLOCK_MODE: 'controllable' })).toThrow(/CLOCK_MODE/);
+    expect(parseEnv(prod).CLOCK_MODE).toBe('system');
     expect(parseEnv({ ...base, NODE_ENV: 'development', CLOCK_MODE: 'controllable' }).CLOCK_MODE).toBe('controllable');
     expect(parseEnv({ ...base, CLOCK_MODE: 'controllable' }).CLOCK_MODE).toBe('controllable');
+  });
+
+  it('refuses the public dev-only secrets in production, naming each variable', () => {
+    for (const key of ['JWT_SECRET', 'WEBHOOK_SECRET', 'PAYMENT_MOCK_API_KEY'] as const) {
+      expect(() => parseEnv({ ...prod, [key]: undefined })).toThrow(new RegExp(key));
+      expect(() => parseEnv({ ...prod, [key]: 'dev-only-change-me' })).toThrow(new RegExp(key));
+    }
+    expect(parseEnv(prod).JWT_SECRET).toBe(realSecrets.JWT_SECRET);
+    expect(parseEnv(base).JWT_SECRET).toBe('dev-only-change-me');
   });
 
   it('rejects a non-numeric TTL, naming the variable', () => {
