@@ -16,7 +16,7 @@ Layout is the target from the implementation plan. Once code exists, `ls apps/fr
 ```
 apps/frontend/src/
   main.tsx, router.tsx        providers (UiProvider = MantineProvider with OUR theme, QueryClient), route table
-  app/                        Layout (shell + nav by role), Placeholder, test-app.tsx (renderApp + stubApi for route tests)
+  app/                        Layout (shell + nav by role), test-app.tsx (renderApp + stubApi for route tests)
   api/client.ts               api<T>(path, init): credentials include, throws ApiError {status, code, message},
                               feeds every X-Server-Now header to serverClock
   api/server-clock.ts         serverClock.now(), useServerNow(): server time = local time + measured offset
