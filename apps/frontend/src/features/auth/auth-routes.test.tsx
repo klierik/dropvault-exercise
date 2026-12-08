@@ -71,6 +71,16 @@ describe('session and role routes', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
+  it('a demo account click fills the login form without logging in', async () => {
+    stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED });
+    renderApp('/login');
+    await userEvent.click(await screen.findByRole('button', { name: 'player3@dropvault.test:dropvault' }));
+    expect(screen.getByLabelText(/email/i)).toHaveValue('player3@dropvault.test');
+    expect(screen.getByLabelText(/^password/i)).toHaveValue('dropvault');
+    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+    expect(posts).toHaveLength(0);
+  });
+
   it('wrong credentials show a message and stay on the login page', async () => {
     stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED, 'POST /auth/login': UNAUTHENTICATED });
     renderApp('/login');

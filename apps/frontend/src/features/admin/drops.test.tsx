@@ -99,6 +99,12 @@ describe('back office: drops list', () => {
 });
 
 describe('back office: drop stock page', () => {
+  it('links to the public drop page', async () => {
+    stubDrop();
+    renderApp(`/admin/drops/${A}`);
+    expect(await screen.findByRole('link', { name: 'View public page' })).toHaveAttribute('href', `/drops/${A}`);
+  });
+
   it('polls stock every 2 s while live', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     stubDrop();

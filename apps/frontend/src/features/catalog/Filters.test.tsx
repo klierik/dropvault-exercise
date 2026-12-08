@@ -46,3 +46,11 @@ describe('catalog filters: search box', () => {
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('phoenix');
   });
 });
+
+describe('catalog filters: price', () => {
+  it('shows 0 and 100 as the price placeholders', () => {
+    setup();
+    expect(screen.getByRole('textbox', { name: 'Price from' })).toHaveAttribute('placeholder', '0');
+    expect(screen.getByRole('textbox', { name: 'to' })).toHaveAttribute('placeholder', '100');
+  });
+});

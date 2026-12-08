@@ -104,6 +104,47 @@ describe('drop page', () => {
     expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
   });
 
+  it('shows the gift field on a live drop', async () => {
+    stub({});
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByLabelText(/Gift to/)).toBeInTheDocument();
+  });
+
+  it('has no gift field on a paused drop', async () => {
+    stub({ detail: offer({ paused: true }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText('Sales are paused')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Gift to/)).not.toBeInTheDocument();
+  });
+
+  it('has no gift field on an upcoming drop', async () => {
+    stub({ detail: offer({ state: 'upcoming' }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Gift to/)).not.toBeInTheDocument();
+  });
+
+  it('clears a typed gift email when the drop is paused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stub({});
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderApp(`/drops/${ID}`);
+      await user.type(await screen.findByLabelText(/Gift to/), 'friend@dropvault.test');
+
+      stub({ detail: offer({ paused: true }) }); // the next live refresh sees the kill switch
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(await screen.findByText('Sales are paused')).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Gift to/)).not.toBeInTheDocument();
+
+      stub({}); // resumed
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(await screen.findByLabelText(/Gift to/)).toHaveValue('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reserves and goes to the reservation page', async () => {
     stub({});
     const user = userEvent.setup();

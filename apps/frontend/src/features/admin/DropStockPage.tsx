@@ -25,9 +25,14 @@ export function DropStockPage() {
   const s = stock.data;
   return (
     <Stack>
-      <Anchor component={Link} to="/admin/drops" size="sm">
-        ← Drops
-      </Anchor>
+      <Group gap="lg">
+        <Anchor component={Link} to="/admin/drops" size="sm">
+          ← Drops
+        </Anchor>
+        <Anchor component={Link} to={`/drops/${o.id}`} size="sm">
+          View public page
+        </Anchor>
+      </Group>
       <Group justify="space-between" align="start">
         <Stack gap={4}>
           <Group gap="sm">

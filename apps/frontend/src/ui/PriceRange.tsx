@@ -22,6 +22,7 @@ export function PriceRange({
       <Group gap="xs" align="end" wrap="nowrap">
         <NumberInput
           label={`${label} from`}
+          placeholder="0"
           min={0}
           max={MAX_PRICE}
           allowNegative={false}
@@ -32,6 +33,7 @@ export function PriceRange({
         />
         <NumberInput
           label="to"
+          placeholder="100"
           min={0}
           max={MAX_PRICE}
           allowNegative={false}

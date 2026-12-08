@@ -131,8 +131,13 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
   const [picked, setPicked] = useState<number[]>([]);
   const [giftEmail, setGiftEmail] = useState('');
 
+  // A gift can be sent only while the drop takes reservations; an email typed before a pause or the end is dropped,
+  // so it can never go out with a later reserve (state adjusted during render).
+  const giftable = offer.state === 'live' && !offer.paused;
+  if (!giftable && giftEmail !== '') setGiftEmail('');
+
   // A gift counts toward the recipient's limit, which this page cannot know: cap by the drop's limit, the server decides.
-  const gifting = giftEmail.trim() !== '';
+  const gifting = giftable && giftEmail.trim() !== '';
   const remaining = gifting ? offer.perPlayerLimit : myLimit.remaining;
   const maxQty = Math.min(offer.available, remaining);
   // The opening countdown ran out: ask the server whether the drop is live now.
@@ -151,7 +156,7 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
   }
 
   const submit = (body: Pick<ReserveRequest, 'qty' | 'serials'>): void => {
-    const gift = giftEmail.trim();
+    const gift = giftable ? giftEmail.trim() : '';
     reserve.mutate(
       { offerId: offer.id, ...body, ...(gift ? { giftEmail: gift } : {}) },
       {
@@ -215,14 +220,16 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
           </Group>
         )}
 
-        <TextInput
-          label="Gift to (email, optional)"
-          description="Counts toward the recipient's limit, not yours"
-          type="email"
-          value={giftEmail}
-          onChange={(e) => setGiftEmail(e.currentTarget.value)}
-          maw={360}
-        />
+        {giftable && (
+          <TextInput
+            label="Gift to (email, optional)"
+            description="Counts toward the recipient's limit, not yours"
+            type="email"
+            value={giftEmail}
+            onChange={(e) => setGiftEmail(e.currentTarget.value)}
+            maw={360}
+          />
+        )}
       </Stack>
     </Card>
   );

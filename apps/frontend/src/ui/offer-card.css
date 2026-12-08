@@ -1,0 +1,14 @@
+/* Catalog card: the whole card is the link, so hover and keyboard focus both mark it. */
+.offer-card {
+  transition:
+    background-color 120ms ease,
+    outline-color 120ms ease;
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+}
+
+.offer-card:hover,
+.offer-card:focus-visible {
+  outline-color: var(--mantine-primary-color-filled);
+  background-color: var(--mantine-primary-color-light);
+}

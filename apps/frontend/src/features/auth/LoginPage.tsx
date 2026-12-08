@@ -6,6 +6,10 @@ import { Alert, Button, Card, Center, PasswordInput, Stack, Text, TextInput, Tit
 import { safeNext } from './safe-next';
 import { useLogin, useSession } from './useSession';
 
+/** Seeded demo players (README "Test logins"); a click only fills the form. */
+const DEMO_PLAYERS = [1, 2, 3, 4, 5].map((n) => `player${n}@dropvault.test`);
+const DEMO_PASSWORD = 'dropvault';
+
 export function LoginPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -17,6 +21,12 @@ export function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   if (user && !login.isSuccess) return <Navigate to={next} replace />;
+
+  const fillDemo = (demo: string): void => {
+    setEmail(demo);
+    setPassword(DEMO_PASSWORD);
+    setErrors({});
+  };
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -48,9 +58,16 @@ export function LoginPage() {
             <Button type="submit" loading={login.isPending} fullWidth>
               Log in
             </Button>
-            <Text size="xs" c="dimmed">
-              Demo accounts: admin@dropvault.test, player1@dropvault.test … player5@dropvault.test. Password: dropvault.
-            </Text>
+            <Stack gap={4}>
+              <Text size="xs" c="dimmed">
+                Demo accounts (click to fill in; admin@dropvault.test uses the same password):
+              </Text>
+              {DEMO_PLAYERS.map((demo) => (
+                <Button key={demo} variant="subtle" size="compact-sm" justify="start" onClick={() => fillDemo(demo)}>
+                  {demo}:{DEMO_PASSWORD}
+                </Button>
+              ))}
+            </Stack>
           </Stack>
         </form>
       </Card>
