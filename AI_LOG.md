@@ -987,3 +987,135 @@ fix minor issues
 push and close
 ```
 → Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #17 and closed it.
+
+## Session 24 — 2026-12-08 · Task 19: UI improvements from manual review
+
+### 24.1 · 18:59 UTC
+````text
+make improvements:
+1) on Login page show the list of 5 seed users in format email:password. By click on user prefil the login:password intDo the login form
+2) check the FAIL purchaise. By click the "FAIL" button (Webhook payment.failed now) on payment-mock page the page like http://localhost:5173/orders/4c8e1a20-77a1-42cd-a275-8b608bc7567d/return infinity waiting for result with message:
+```
+
+
+<pasted_content id="44a2">
+Obsidian Mount
+Waiting for payment confirmation…
+
+Still waiting for the payment provider. This page updates by itself.
+</pasted_content id="44a2">
+
+```
+
+and payment-mock return:
+```
+
+
+<pasted_content id="44a2">
+{
+    "id": "4c8e1a20-77a1-42cd-a275-8b608bc7567d",
+    "status": "awaiting_payment",
+    "offerId": "98ee78d5-568d-47c2-b53e-c9b61005ca89",
+    "offerTitle": "Obsidian Mount",
+    "qty": 1,
+    "serials": [
+        65
+    ],
+    "createdAt": "2026-12-08T18:17:42.756Z",
+    "confirmedAt": null,
+    "isGift": false,
+    "payments": [
+        {
+            "status": "failed",
+            "createdAt": "2026-12-08T18:17:42.756Z"
+        }
+    ]
+}
+</pasted_content id="44a2">
+
+```
+
+expected result: update the message with payment fail notification
+3) some of the Drops inner page do not shown the drops list:
+http://localhost:5173/drops/e7ed4b70-a5a0-4343-ae49-654e20416027
+[Image #4]
+
+4) On the Drop Inner page, like:
+http://localhost:5173/drops/c7089576-4bb8-4ca6-994e-6975c0080605
+
+Show the "Gift to (email, optional)" field only if drop status "Live"
+
+4) Set placeholder for the "Price From, to" fields: 0, max_drop_price
+
+5) Add the :hover effect on "Drops" page. Add outline and background
+
+6) issue: the "Filers -> Games" field, after select the item in dropdown the field are in two levels:
+[Image #7]
+
+expected result: show all selected items in single row
+
+7) Show "My Purchases" link in MainNavigatino for the "admin" user
+
+8) Show the link to the frontend "Drop" page from the Admin Drop Details page:
+on page like: http://localhost:5173/admin/drops/16791585-280e-4c48-b673-36fa0b13ae7a
+show link to the
+http://localhost:5173/drops/16791585-280e-4c48-b673-36fa0b13ae7a
+
+9) Create the "My Reservations" page. Show on "My reservations" page list of ongoing reservations. By click on ongoing drop reervation open the reservation Payment page. Add "My reservations" link into MainNavigation, show it only if ongoing_reservations > 0
+
+Cтвори окрему Задачу для цих вдосконалень
+````
+→ Claude checked each item against the code and found the root cause of the endless wait (a `payment.failed` while the hold lasts leaves the order `awaiting_payment` by design; the page read only the order status). It found item 3 is a pooled drop with no serials by design, and created Task 19 as issue #20 plus an entry in the main plan.
+
+### 24.2 · 19:03 UTC
+```text
+/brainstorming перевір завдання
+```
+→ Claude re-checked the task against the code and corrected it: the catalog is paged, so the max price must come from the server; "my reservations" must filter by buyer, not holder (gifts); the nav count must drop lapsed holds on the server clock; the gift field must also hide while paused.
+
+### 24.3 · 19:05 UTC
+```text
+переклади
+```
+→ Claude translated its findings into Ukrainian.
+
+### 24.4 · 19:07 UTC
+```text
+1) зроби простіше: 0 - 100
+4) ок
+
+Phantom Starter Bundle (e7ed4b70…) — пропускаємо
+```
+→ User decisions: static price placeholders 0 and 100, the gift-field rule accepted, the pooled-drop item dropped. Claude laid out two approaches each for My reservations (new `GET /me/reservations` vs localStorage) and the retry link (`reservationId` in the order vs back to the drop); the user picked the first of each.
+
+### 24.5 · 19:09 UTC
+```text
+approve
+```
+→ Design approved; Claude wrote the implementation plan: 5 tasks, a test list per task and five review-focus cases.
+
+### 24.6 · 19:12 UTC
+```text
+native
+```
+→ Claude implemented the plan inline with TDD: `GET /me/reservations` + `reservationId` (8698aac), failed-payment verdict (7e479b6), My reservations page and nav (962511c), the small UI fixes (30f3c25), docs (b9d2f75); full suite, proof tests 4 PASS, fail→retry→succeed checked over HTTP.
+
+### 24.7 · 19:23 UTC
+```text
+add the admin credentials into the list on the page http://localhost:5173/login
+```
+→ Mid-run change: Claude added the admin account to the demo list, test first (22b6ff8). A fresh reviewer then found two important issues, fixed with failing tests: an index for the new query (1ec9d50), and the return page offering a retry on a lapsed hold (a3b3eb2).
+
+### 24.8 · 19:35 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the four deferred review minors, each with a failing test first: a 401 drops every cached answer but the session, slower polling on a failed payment, no per-second re-render of the shell, one query subscription on the page (266e0a2).
+
+### 24.9 · 19:38 UTC
+```text
+переклади
+update and push,
+update ticket status
+```
+→ Claude translated its last reply, curated this log, pushed `develop` and updated issues #20 and #1.
