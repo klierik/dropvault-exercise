@@ -647,3 +647,9 @@ native
 fix minor issues
 ```
 → Closed the two deferred review minors: admin 404 tests on `GET/POST /gifts/:token…` and admin-only results on `/me/purchases` (checked by removing the recipient filter: the test fails), and a DECISIONS note that the logged claim link is a demo channel; production sends it by email or in-game message.
+
+### 13.7 · 09:37 UTC
+```text
+так, пуш і коментар в issue та онови статус
+```
+→ Pushed `develop` (pre-push: typecheck, lint, full suite), commented the commits and checks on issue #10 and closed it as done.
