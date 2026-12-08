@@ -13,6 +13,8 @@ import { RoleRoute } from './features/auth/RoleRoute';
 import { NotFound } from './pages/NotFound';
 import { AdminIndex } from './features/admin/AdminIndex';
 import { CreateDropPage } from './features/admin/CreateDropPage';
+import { DropsListPage } from './features/admin/DropsListPage';
+import { DropStockPage } from './features/admin/DropStockPage';
 
 export const routes: RouteObject[] = [
   {
@@ -32,9 +34,9 @@ export const routes: RouteObject[] = [
             element: <RoleRoute role="admin" />,
             children: [
               { path: 'admin', element: <AdminIndex /> },
-              { path: 'admin/drops', element: <Placeholder title="Drops" /> },
+              { path: 'admin/drops', element: <DropsListPage /> },
               { path: 'admin/drops/new', element: <CreateDropPage /> },
-              { path: 'admin/drops/:id', element: <Placeholder title="Drop" /> },
+              { path: 'admin/drops/:id', element: <DropStockPage /> },
               { path: 'admin/orders', element: <Placeholder title="Orders" /> },
               { path: 'admin/orders/:id', element: <Placeholder title="Order" /> },
               { path: 'admin/*', element: <NotFound /> },
