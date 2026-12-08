@@ -42,6 +42,8 @@ docker compose exec backend node apps/backend/dist/seed/cli.js   seed the compos
 pnpm --filter backend test:proof                       four proof tests against the running stack
 ```
 
+MCP servers (`.mcp.json`, approve on first start): `mantine` (Mantine docs and props) and `context7` (current docs for React, Vite, TanStack, NestJS and others). React, Vite, NestJS and TanStack have no working official MCP server.
+
 Hooks (installed by `pnpm install` via husky): **pre-commit** runs `vitest related` on the staged files (by hand: `pnpm test:related <file>...`); **pre-push** runs `pnpm -r typecheck && pnpm lint && pnpm test` (Postgres must be up). Claude Code: a `PostToolUse` hook queues every file Claude edits, and a `Stop` hook runs the related tests once Claude ends its turn, so a file is never tested mid-edit; failures block the stop (up to 3 times in a row) and go back to Claude to fix. Never bypass with `--no-verify`.
 
 ## Invariants (never trade these for speed)
