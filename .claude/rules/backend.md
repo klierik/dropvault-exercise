@@ -32,6 +32,8 @@ src/            main.ts, app.module.ts, health.controller.ts
   catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository (also listAll/getOffer for admin)
   admin/                  @Roles('admin'): POST/GET /admin/offers, PATCH /admin/offers/:id, POST :id/pause|resume, GET :id/stock;
                           admin.repository.ts writes offers (insert only if the game exists, paused_at, limit/TTL); units via inventory
+                          GET /admin/orders?offerId&status&page (50 per page, newest first), GET /admin/orders/:id (+ payments, webhook events; bad id 404);
+                          admin-orders.repository.ts: read-only
   inventory/              state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (catalog reads it);
                           reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
                           (lockHolder, reserveUnits, diagnose, stockCounts, createUnits)

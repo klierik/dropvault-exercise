@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { CATEGORIES, type DropState, STOCK_TYPES } from './enums.js';
+import {
+  CATEGORIES,
+  type DropState,
+  ORDER_STATUSES,
+  type OrderStatus,
+  type PaymentStatus,
+  STOCK_TYPES,
+  type WebhookOutcome,
+} from './enums.js';
 import { instant } from './instant.js';
 
 /** price_cents and the counts are Postgres int4. */
@@ -60,4 +68,69 @@ export interface StockView {
   state: DropState;
   paused: boolean;
   serverNow: string;
+}
+
+export const ADMIN_ORDERS_PAGE_SIZE = 50;
+
+/** Query of GET /admin/orders. Query strings arrive as text: a typo is a 400, never a silent default. */
+export const AdminOrderListQuery = z.strictObject({
+  offerId: z.uuid().optional(),
+  status: z.enum(ORDER_STATUSES).optional(),
+  page: z
+    .string()
+    .regex(/^\d+$/, 'whole number')
+    .transform(Number)
+    .pipe(z.int().min(1).max(1_000_000))
+    .default(1),
+});
+export type AdminOrderListQuery = z.output<typeof AdminOrderListQuery>;
+
+export interface AdminOrderView {
+  id: string;
+  buyerEmail: string;
+  /** The buyer for a normal purchase; the recipient for a gift. */
+  holderEmail: string;
+  offerId: string;
+  offerTitle: string;
+  qty: number;
+  /** Numbered offers: sold serials, else the requested ones. Pooled: null. */
+  serials: number[] | null;
+  status: OrderStatus;
+  createdAt: string;
+  /** Status of the order's latest payment; null before checkout created one. */
+  paymentStatus: PaymentStatus | null;
+}
+
+export interface AdminOrderPage {
+  items: AdminOrderView[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** One received webhook. Rejected (unsigned) events carry no payment id, so they never show under an order. */
+export interface WebhookEventView {
+  receivedAt: string;
+  type: string;
+  /** Null for duplicate rows: only the first verified delivery claims the event id. */
+  eventId: string | null;
+  signatureValid: boolean;
+  outcome: WebhookOutcome;
+}
+
+export interface AdminOrderPayment {
+  providerPaymentId: string;
+  status: PaymentStatus;
+  amountCents: number;
+  createdAt: string;
+  settledAt: string | null;
+}
+
+export interface AdminOrderDetail extends AdminOrderView {
+  receiptId: string | null;
+  confirmedAt: string | null;
+  /** Oldest first. */
+  payments: AdminOrderPayment[];
+  /** Every webhook for the order's payments, in the order received. */
+  webhookEvents: WebhookEventView[];
 }
