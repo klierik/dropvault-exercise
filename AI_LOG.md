@@ -867,3 +867,31 @@ for the js/css resources
 commit gzip
 ```
 → Committed the nginx change with the matching rule-file update (6038b13).
+
+## Session 20 — 2026-12-08 · Task 15: drop page, serial picker, reservation and checkout
+
+Ran in parallel with session 19 (separate Claude session); entries keep their own capture times.
+
+### 20.1 · 14:31 UTC
+```text
+/brainstorming Виконай "Task #15", оновлюй статус задачі в процесі виконання
+```
+→ Claude read issue #15, the plan and the code and found a gap: the plan caps quantity at the player's *remaining* limit, but no endpoint exposed it. It proposed a new `GET /offers/:id/my-limit` (keeps `GET /offers/:id` viewer-independent and cacheable) against capping at `perPlayerLimit` and relying on 409 `LIMIT_REACHED`.
+
+### 20.2 · 14:35 UTC
+```text
+1)
+```
+→ The user chose the new endpoint. Claude wrote the short design (`.claude/specs/2026-12-08-task15-drop-checkout-design.md`) with its own calls listed: anonymous "Log in to reserve", disabled-with-reason states, refetch and prune selection on stale-stock 409s, 5 s refresh while live, a "still waiting" hint after 60 s.
+
+### 20.3 · 14:36 UTC
+```text
+approve
+```
+→ Claude wrote the four-task plan (`.claude/plans/2026-12-08-task15-drop-checkout.md`) with five Review Focus cases and recommended inline execution.
+
+### 20.4 · 14:38 UTC
+```text
+native, go ahead
+```
+→ Claude ran the plan test-first: `GET /offers/:id/my-limit` with the "counts toward limit" predicate shared with the reserve statement (a9a6f62); the keyboard SerialPicker (584ab3f); the drop page (a598e29); reservation and return pages (95a1250), ticking issue #15 and the plan as it went. The manual run went over HTTP through nginx because the browser extension was not connected. A fresh reviewer found four important issues (an upcoming drop never opened without a reload, gifts capped by the buyer's own limit, a failed background poll wiping the form, Pay stuck loading after Back); each got a failing test first and was fixed (c5a87a0). Six minor findings were deferred to the user.
