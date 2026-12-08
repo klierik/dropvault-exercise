@@ -673,3 +673,9 @@ fix minor issues
 Native, продовжуй
 ```
 → Executed inline with TDD: `feat(admin)` order history with payments and webhook events, `feat(sweeper)` expiry bookkeeping and refund retry (unit release kept in `InventoryRepository`, the only writer of units), `feat(test-api)` clock/sweep/sessions/seed endpoints, `docs:` DECISIONS §3; ticked issue #11 steps and #11 in #1. A fresh reviewer found no critical issues; one important (stated lock order did not match the code) fixed in `fix(sweeper)`, four minors deferred.
+
+### 14.4 · 10:14 UTC
+```text
+fix minor issues
+```
+→ Closed the deferred review minors: `fix(sweeper)` works through lapsed holds in batches of 1,000 and runs one sweep at a time (so `/__test/sweep` never overlaps a background tick), both test-first; `docs(decisions)` notes that a clock advance past 12 h logs every session out and that proof tests should assert state. Declined the seed-vs-sweep change: Postgres table locks already serialize a reseed and a sweep.
