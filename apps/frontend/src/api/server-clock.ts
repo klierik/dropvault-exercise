@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react';
 export interface ServerClock {
   /** Records the server time carried by a response received at local time `receivedAtLocalMs`. */
   sync(serverNowIso: string, receivedAtLocalMs: number): void;
+  /** sync() for a response that arrived just now, timed by this clock's own local source. */
+  syncNow(serverNowIso: string): void;
   /** Current server time, epoch ms. */
   now(): number;
   /** Called after every sync; returns the unsubscribe function. */
@@ -18,13 +20,15 @@ export interface ServerClock {
 export function createServerClock(localNow: () => number): ServerClock {
   let offsetMs = 0;
   const listeners = new Set<() => void>();
+  const sync = (serverNowIso: string, receivedAtLocalMs: number): void => {
+    const server = Date.parse(serverNowIso);
+    if (Number.isNaN(server)) return;
+    offsetMs = server - receivedAtLocalMs;
+    listeners.forEach((l) => l());
+  };
   return {
-    sync(serverNowIso, receivedAtLocalMs) {
-      const server = Date.parse(serverNowIso);
-      if (Number.isNaN(server)) return;
-      offsetMs = server - receivedAtLocalMs;
-      listeners.forEach((l) => l());
-    },
+    sync,
+    syncNow: (serverNowIso) => sync(serverNowIso, localNow()),
     now: () => localNow() + offsetMs,
     subscribe(listener) {
       listeners.add(listener);

@@ -63,6 +63,23 @@ describe('session and role routes', () => {
     expect(await screen.findByText('Wrong email or password')).toBeInTheDocument();
   });
 
+  it('logging out clears the session and lands on /login', async () => {
+    stubApi({ 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 204 } });
+    const { router } = renderApp('/purchases');
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(screen.queryByRole('link', { name: 'My purchases' })).not.toBeInTheDocument();
+  });
+
+  it('a failed logout keeps the user logged in and says so (the cookie is still there)', async () => {
+    stubApi({ 'GET /me': { status: 200, body: PLAYER }, 'POST /auth/logout': { status: 502, raw: '<html>Bad Gateway</html>' } });
+    const { router } = renderApp('/purchases');
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByText('Could not log out. Try again.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/purchases');
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+  });
+
   it('an unknown path shows Not found', async () => {
     stubApi({ 'GET /me': UNAUTHENTICATED });
     renderApp('/no-such-page');

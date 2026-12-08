@@ -43,7 +43,9 @@ export function useLogout() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
-    onSettled: () => {
+    // Only on success: if the request failed the cookie is still set, and pretending to be logged out
+    // would let the next GET /me log the user back in silently.
+    onSuccess: () => {
       client.clear(); // nothing of the previous user's data may survive the logout
       client.setQueryData(sessionKey, null);
     },

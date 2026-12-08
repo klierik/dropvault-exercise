@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { UiProvider } from '../ui';
 import { routes } from '../router';
+import { createQueryClient } from './query-client';
 
 /** `raw` sends a non-JSON body (e.g. nginx's HTML error page) instead of `body`. */
 type Reply = { status: number; body?: unknown; raw?: string };
@@ -31,7 +32,7 @@ export const UNAUTHENTICATED: Reply = { status: 401, body: { error: { code: 'UNA
 /** The real route table in memory, with fresh query cache. */
 export function renderApp(path: string): RenderResult & { router: ReturnType<typeof createMemoryRouter> } {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient({ retry: false });
   const result = render(
     <QueryClientProvider client={client}>
       <UiProvider env="test">

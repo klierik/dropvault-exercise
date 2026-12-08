@@ -8,7 +8,7 @@ function respond(status: number, body: string | null, headers: Record<string, st
 const json = { 'Content-Type': 'application/json' };
 
 describe('api()', () => {
-  beforeEach(() => vi.spyOn(serverClock, 'sync'));
+  beforeEach(() => vi.spyOn(serverClock, 'syncNow'));
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -37,13 +37,13 @@ describe('api()', () => {
   it('syncs the server clock from X-Server-Now on success', async () => {
     respond(200, '{}', { ...json, 'X-Server-Now': '2026-01-01T00:07:00.000Z' });
     await api('/me');
-    expect(serverClock.sync).toHaveBeenCalledWith('2026-01-01T00:07:00.000Z', expect.any(Number));
+    expect(serverClock.syncNow).toHaveBeenCalledWith('2026-01-01T00:07:00.000Z');
   });
 
   it('syncs the server clock on an error response too', async () => {
     respond(409, '{"error":{"code":"SOLD_OUT","message":"x"}}', { ...json, 'X-Server-Now': '2026-01-01T00:08:00.000Z' });
     await expect(api('/reservations')).rejects.toBeInstanceOf(ApiError);
-    expect(serverClock.sync).toHaveBeenCalledWith('2026-01-01T00:08:00.000Z', expect.any(Number));
+    expect(serverClock.syncNow).toHaveBeenCalledWith('2026-01-01T00:08:00.000Z');
   });
 
   it('throws ApiError with the code and message from the error body', async () => {

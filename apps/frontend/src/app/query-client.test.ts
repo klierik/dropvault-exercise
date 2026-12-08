@@ -1,0 +1,35 @@
+import { MutationObserver } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../api/client';
+import { sessionKey } from '../features/auth/useSession';
+import { createQueryClient } from './query-client';
+
+const PLAYER = { id: 'u1', email: 'p@dropvault.test', role: 'player', displayName: 'P' };
+const lapsed = (): never => {
+  throw new ApiError(401, 'UNAUTHENTICATED', 'session expired');
+};
+
+describe('createQueryClient', () => {
+  it('a 401 from any query ends the session (ProtectedRoute then sends the user to login)', async () => {
+    const client = createQueryClient({ retry: false });
+    client.setQueryData(sessionKey, PLAYER);
+    await client.fetchQuery({ queryKey: ['purchases'], queryFn: lapsed }).catch(() => {});
+    expect(client.getQueryData(sessionKey)).toBeNull();
+  });
+
+  it('a 401 from a mutation ends the session too', async () => {
+    const client = createQueryClient({ retry: false });
+    client.setQueryData(sessionKey, PLAYER);
+    await new MutationObserver(client, { mutationFn: async () => lapsed() }).mutate().catch(() => {});
+    expect(client.getQueryData(sessionKey)).toBeNull();
+  });
+
+  it('other errors leave the session alone', async () => {
+    const client = createQueryClient({ retry: false });
+    client.setQueryData(sessionKey, PLAYER);
+    await client
+      .fetchQuery({ queryKey: ['offers'], queryFn: () => Promise.reject(new ApiError(409, 'SOLD_OUT', 'x')) })
+      .catch(() => {});
+    expect(client.getQueryData(sessionKey)).toEqual(PLAYER);
+  });
+});

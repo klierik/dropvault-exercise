@@ -26,7 +26,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
   const serverNow = res.headers.get('X-Server-Now');
-  if (serverNow) serverClock.sync(serverNow, Date.now());
+  if (serverNow) serverClock.syncNow(serverNow);
 
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
   throw await toApiError(res);

@@ -35,6 +35,14 @@ describe('serverClock', () => {
     expect(calls).toBe(1);
   });
 
+  it('syncNow takes the receipt time from its own local source', () => {
+    let local = 10_000;
+    const clock = createServerClock(() => local);
+    clock.syncNow(SERVER);
+    local += 1_000;
+    expect(clock.now()).toBe(Date.parse('2026-01-01T00:07:01Z'));
+  });
+
   it('ignores an unparseable header', () => {
     const clock = createServerClock(() => 5);
     clock.sync('not a date', 5);
