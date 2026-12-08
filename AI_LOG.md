@@ -578,3 +578,20 @@ Your claude.ai usage limit has reset. Continue the task you were working on when
 fix minor issues
 ```
 → Fixed three of the four deferred minors, test-first: the webhook now locks the reservation before the order (same order as checkout; a regression test that held the reservation lock reproduced the deadlock as a 500), the refund SQL moved into `PaymentsRepository`, and refunds run in the background after the webhook answers (`RefundService.kick`, drained on shutdown). The fourth, a pool connection held during the provider call, stays as designed and is now pointed at the scale KPI in DECISIONS.
+
+## Session 12 — 2026-12-08 · Related-test hook: which files get tested
+
+### 12.1 · 09:00 UTC
+```text
+[redacted: personal path]/.claude/hooks
+
+Які саме файлі потравляють під тестування?
+По ідеї це повинні бути лише файли проекту, але не node_modules/* або будь які інші тестові або тимчасові файли
+```
+→ Traced the filter to `relevantFiles` in `scripts/test-related.mjs`: only source files inside `apps/*` or `packages/*` that still exist and are outside `node_modules`, `dist` and `coverage`. Found the gaps: generated trees such as `build/`, `out/`, `tmp/` and dot-dirs (`.vite`, `.turbo`) inside a package still passed. Proposed widening the skip pattern.
+
+### 12.2 · 09:02 UTC
+```text
+yes
+```
+→ Widened the skip pattern to `node_modules|dist|build|out|coverage|tmp|.<dot-dir>`. Checked that no tracked package file falls under it, and that a sample path list keeps only real source.
