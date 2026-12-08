@@ -3,7 +3,8 @@ import type { Game, OfferPage } from '@dropvault/contracts';
 import { api } from '../../api/client';
 import { filtersToSearch, type CatalogFilters } from './query-params';
 
-export const offersKey = (f: CatalogFilters) => ['offers', f] as const;
+export const offersKeyRoot = ['offers'] as const;
+export const offersKey = (f: CatalogFilters) => [...offersKeyRoot, f] as const;
 
 /** One catalog page, filtered and paged by the server. */
 export function useOffers(f: CatalogFilters) {

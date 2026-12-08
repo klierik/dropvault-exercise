@@ -2,6 +2,7 @@ import type { Game, OfferPage, OfferSummary } from '@dropvault/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { serverClock } from '../../api/server-clock';
 import { renderApp, stubApi, UNAUTHENTICATED } from '../../app/test-app';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -53,6 +54,17 @@ describe('catalog page', () => {
     await user.click(screen.getByLabelText('State', { selector: 'input' }));
     await user.click(await screen.findByRole('option', { name: 'Live' }));
     await waitFor(() => expect(router.state.location.search).toBe('?category=skin&state=live'));
+  });
+
+  it('an upcoming card turns live when its countdown ends, without a reload', async () => {
+    const now = '2026-12-08T12:00:00.000Z';
+    serverClock.syncNow(now);
+    const opensAt = new Date(Date.parse(now) + 1_500).toISOString();
+    stubApi({ ...base, 'GET /offers': { status: 200, body: page([{ ...OFFER, state: 'upcoming', opensAt }]) } });
+    renderApp('/');
+    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    stubApi({ ...base, 'GET /offers': { status: 200, body: page([{ ...OFFER, state: 'live', opensAt }]) } });
+    await waitFor(() => expect(screen.queryByText(/Opens in/)).not.toBeInTheDocument(), { timeout: 3_000 });
   });
 
   it('says so when nothing matches', async () => {

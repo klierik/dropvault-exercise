@@ -82,6 +82,14 @@ describe('drop page', () => {
     expect(calls().some(([url]) => url.endsWith('/my-limit'))).toBe(false);
   });
 
+  it('shows an anonymous visitor the countdown to opening', async () => {
+    stub({ me: 'anon', detail: offer({ state: 'upcoming' }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Log in to reserve' })).toBeInTheDocument();
+  });
+
   it('disables Reserve at the limit', async () => {
     stub({ my: limit(5) });
     renderApp(`/drops/${ID}`);
@@ -100,7 +108,8 @@ describe('drop page', () => {
   it('disables Reserve before the drop opens', async () => {
     stub({ detail: offer({ state: 'upcoming' }) });
     renderApp(`/drops/${ID}`);
-    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    expect(await screen.findByText('Not open yet')).toBeInTheDocument();
+    expect(screen.getByText(/Opens in/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
   });
 
@@ -125,7 +134,7 @@ describe('drop page', () => {
   it('has no gift field on an upcoming drop', async () => {
     stub({ detail: offer({ state: 'upcoming' }) });
     renderApp(`/drops/${ID}`);
-    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    expect(await screen.findByText('Not open yet')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Gift to/)).not.toBeInTheDocument();
   });
 

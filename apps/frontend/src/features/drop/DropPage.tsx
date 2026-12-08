@@ -29,6 +29,7 @@ import { offerKey, useMyLimit, useOffer, useReserve, useUnits } from './useDrop'
 export function DropPage() {
   const { id = '' } = useParams();
   const offer = useOffer(id);
+  const client = useQueryClient();
 
   if (offer.isPending) return <Skeleton lines={6} height={24} />;
   // A failed background refresh keeps the last good data on screen (and the player's input); only a first load fails the page.
@@ -50,6 +51,8 @@ export function DropPage() {
   }
 
   const o = offer.data;
+  // The opening countdown ran out: ask the server whether the drop is live now.
+  const refreshOnOpen = () => void client.invalidateQueries({ queryKey: offerKey(o.id) });
   return (
     <Stack gap="lg">
       <Stack gap={4}>
@@ -72,6 +75,12 @@ export function DropPage() {
           <b>{o.available}</b> of {o.stockTotal} available
         </Text>
         <Text>Limit {o.perPlayerLimit} per player</Text>
+        {/* Shown to everyone, logged in or not: the countdown to opening is part of the drop, not of the form. */}
+        {o.state === 'upcoming' && (
+          <Text>
+            Opens in <Countdown to={o.opensAt} onDone={refreshOnOpen} />
+          </Text>
+        )}
         {o.state === 'live' && (
           <Text>
             Ends in <Countdown to={o.endsAt} />
@@ -105,16 +114,11 @@ function ReservePanel({ offer }: { offer: OfferDetail }) {
 }
 
 /** Why Reserve is off, or null when the drop takes reservations. The server re-checks all of it. */
-function blockedReason(offer: OfferDetail, remaining: number, onOpen: () => void): ReactNode {
+function blockedReason(offer: OfferDetail, remaining: number): ReactNode {
   if (offer.state === 'ended') return 'This drop has ended';
   if (offer.paused) return 'Sales are paused';
-  if (offer.state === 'upcoming') {
-    return (
-      <>
-        Opens in <Countdown to={offer.opensAt} onDone={onOpen} />
-      </>
-    );
-  }
+  // The countdown itself sits in the page header, where it also refetches the drop when it runs out.
+  if (offer.state === 'upcoming') return 'Not open yet';
   if (offer.state === 'sold_out') return 'Sold out';
   if (remaining === 0) return "You've reached the limit for this drop";
   return null;
@@ -122,7 +126,6 @@ function blockedReason(offer: OfferDetail, remaining: number, onOpen: () => void
 
 function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitView }) {
   const navigate = useNavigate();
-  const client = useQueryClient();
   const reserve = useReserve(offer.id);
   const numbered = offer.stockType === 'numbered';
   const units = useUnits(offer.id, numbered, offer.state === 'live');
@@ -140,8 +143,7 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
   const gifting = giftable && giftEmail.trim() !== '';
   const remaining = gifting ? offer.perPlayerLimit : myLimit.remaining;
   const maxQty = Math.min(offer.available, remaining);
-  // The opening countdown ran out: ask the server whether the drop is live now.
-  const blocked = blockedReason(offer, remaining, () => void client.invalidateQueries({ queryKey: offerKey(offer.id) }));
+  const blocked = blockedReason(offer, remaining);
   const canReserve = blocked === null && maxQty > 0;
 
   // A serial picked earlier that a refetch shows as taken is no longer a valid choice.

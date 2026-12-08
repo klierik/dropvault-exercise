@@ -1,15 +1,19 @@
-import { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button, EmptyState, ErrorState, Group, Loader, OfferCard, Pagination, SimpleGrid, Skeleton, Stack, Title } from '../../ui';
 import { Filters, type FilterChange } from './Filters';
 import { filtersToSearch, searchToFilters, type CatalogFilters } from './query-params';
-import { useOffers } from './useOffers';
+import { offersKeyRoot, useOffers } from './useOffers';
 
 /** `/`: filters live in the URL (reload, share and Back keep them); the server filters and pages. */
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => searchToFilters(params), [params]);
   const offers = useOffers(filters);
+  const client = useQueryClient();
+  // An opening countdown ran out: the server decides the new state (live, or still upcoming on clock skew).
+  const refreshOnOpen = useCallback(() => void client.invalidateQueries({ queryKey: offersKeyRoot }), [client]);
 
   // Merged into the latest URL (not this render's `filters`), so two changes landing together both stick.
   const update = (patch: Partial<CatalogFilters>, { replace = false } = {}) =>
@@ -51,7 +55,7 @@ export function CatalogPage() {
         <>
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
             {offers.data.items.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} href={`/drops/${offer.id}`} />
+              <OfferCard key={offer.id} offer={offer} href={`/drops/${offer.id}`} onOpen={refreshOnOpen} />
             ))}
           </SimpleGrid>
           <Pagination
