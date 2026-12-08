@@ -21,12 +21,13 @@ How to write code here (src/ui layer, API client, server clock, URL filters, tes
 
 ```
 src/
-  main.tsx                QueryClient + UiProvider + browser router
+  main.tsx                createQueryClient() + UiProvider + browser router
   router.tsx              route table (exported `routes`, also used by tests)
-  api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock
-  api/server-clock.ts     createServerClock(localNow), serverClock, useServerNow(intervalMs = 1000)
+  api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock.syncNow
+  api/server-clock.ts     createServerClock(localNow) → sync/syncNow/now/subscribe, serverClock, useServerNow(intervalMs = 1000); the only reader of local time
   ui/                     theme.ts (primary "vault" violet, "ember" accent), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
-  app/                    Layout (AppShell + nav by role), Placeholder, test-app.tsx (renderApp(path), stubApi(replies))
+  app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
+                          query-client.ts (any 401 from a query/mutation → session null → login), test-app.tsx (renderApp(path), stubApi(replies))
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```
@@ -36,9 +37,9 @@ src/
 ```
 pnpm --filter frontend dev      Vite on :5173; /api → VITE_API_PROXY (default http://localhost:3000), prefix stripped
 pnpm --filter frontend test     component and unit tests (no backend needed)
-pnpm --filter frontend build    tsc --noEmit + vite build → dist/
+pnpm --filter frontend build    tsc --noEmit + vite build → dist/ (vendor chunks: react, mantine, vendor)
 ```
 
 ## Docker
 
-`apps/frontend/Dockerfile` (context: repo root): build stage runs `pnpm --filter frontend build`; runtime `nginx:1.29-alpine` with `nginx.conf`: `/api/` → `http://backend:3000/` (prefix stripped), SPA fallback to `index.html` (`no-cache`), `/assets/` cached a year. Compose service `frontend`: host port `${FRONTEND_PORT:-5173}` (the backend's `FRONTEND_URL` follows it), starts after the backend is healthy, healthcheck `GET /`.
+`apps/frontend/Dockerfile` (context: repo root): build stage runs `pnpm --filter frontend build`; runtime `nginx:1.29-alpine` with `nginx.conf`: `/api` and `/api/…` → `http://backend:3000` (prefix stripped, query kept; resolved through Docker DNS every 10 s, so a recreated backend needs no nginx restart), SPA fallback to `index.html` (`no-cache`), `/assets/` cached a year. Compose service `frontend`: host port `${FRONTEND_PORT:-5173}` (the backend's `FRONTEND_URL` follows it), starts after the backend is healthy, healthcheck `GET /`.

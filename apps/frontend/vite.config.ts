@@ -10,6 +10,21 @@ export default defineConfig({
   plugins: [react()],
   // `source`: use @dropvault/contracts from its TypeScript sources, no prebuilt dist needed.
   resolve: { conditions: ['source', ...defaultClientConditions] },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Vendor code in its own long-cached chunks (nginx caches /assets/ for a year): an app-only
+        // change then re-downloads only the small app chunk. Also keeps every chunk under 500 kB.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: 'mantine', test: /node_modules[\\/](@mantine|@floating-ui|dayjs)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,
