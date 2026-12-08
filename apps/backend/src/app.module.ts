@@ -8,11 +8,12 @@ import { ErrorFilter } from './common/error.filter.js';
 import { ServerNowMiddleware } from './common/server-now.middleware.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health.controller.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
 
 @Module({
-  imports: [ClockModule, DbModule, AuthModule, CatalogModule, ReservationsModule, PaymentsModule, AdminModule],
+  imports: [ClockModule, DbModule, AuthModule, CatalogModule, ReservationsModule, PaymentsModule, OrdersModule, AdminModule],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })

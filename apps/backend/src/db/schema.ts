@@ -145,6 +145,8 @@ export const units = pgTable(
     index('units_offer_status_idx').on(t.offerId, t.status),
     index('units_offer_holder_idx').on(t.offerId, t.holderId),
     index('units_reservation_idx').on(t.reservationId),
+    // Serials of an order (order view, purchases); a late-fulfilled order's units carry another reservation id.
+    index('units_order_idx').on(t.orderId),
   ],
 );
 

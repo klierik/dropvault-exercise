@@ -1,7 +1,8 @@
 import { type WebhookType, webhookEventId } from '@dropvault/contracts';
 import { signWebhook } from '@dropvault/contracts/server';
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { env } from '../../src/config/env.js';
 import { RefundService } from '../../src/payments/refund.service.js';
 import type { TestApp } from './app.js';
@@ -49,7 +50,7 @@ export async function postWebhook(
 /** Reserve + checkout over HTTP; the payment is the provider's latest one. */
 export async function paidReservation(
   t: TestApp,
-  o: { offer?: Partial<OfferOverrides>; offerId?: string; qty?: number; serials?: number[]; giftEmail?: string; buyer?: { id: string; cookie: string } } = {},
+  o: { offer?: Partial<OfferOverrides>; offerId?: string; qty?: number; serials?: number[]; giftEmail?: string; buyer?: { id: string; email: string; cookie: string } } = {},
 ) {
   const http = () => request(t.app.getHttpServer());
   const offerId = o.offerId ?? (await createOffer(t.db, t.clock.now(), { stockTotal: 5, priceCents: 499, ...o.offer })).id;
@@ -71,4 +72,22 @@ export async function checkoutAgain(t: TestApp, cookie: string, reservationId: s
   expect(res.status).toBe(201);
   const p = t.provider.payments.find((x) => x.payUrl === res.body.payUrl)!;
   return { providerPaymentId: p.providerPaymentId, orderId: p.orderId, amountCents: p.amountCents };
+}
+
+/**
+ * Reserve, checkout and a signed `succeeded` webhook (outcome `applied`): a confirmed order. For a gift, `giftToken`
+ * is the raw claim token, read from the GIFT_CLAIM_LINK log line (the only place it exists); otherwise null.
+ */
+export async function confirmedPurchase(t: TestApp, o: Parameters<typeof paidReservation>[1] = {}) {
+  const paid = await paidReservation(t, o);
+  // Spy only for gifts: parallel non-gift purchases must not stack spies on the shared Logger prototype.
+  const log = o.giftEmail ? vi.spyOn(Logger.prototype, 'log') : null;
+  try {
+    const res = await postWebhook(t, paid.payment);
+    expect(res.body.outcome).toBe('applied');
+    const line = log?.mock.calls.map((c) => String(c[0])).find((m) => m.startsWith('GIFT_CLAIM_LINK '));
+    return { ...paid, giftToken: line ? line.split('/gift/')[1]! : null };
+  } finally {
+    log?.mockRestore();
+  }
 }

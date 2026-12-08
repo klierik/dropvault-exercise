@@ -40,12 +40,15 @@ src/            main.ts, app.module.ts, health.controller.ts
   payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit, in the background, via RefundService.kick → flushPending);
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
                           PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
+  orders/                 GET /orders/:id (buyer any status, gift recipient confirmed only, else 404), GET /me/purchases;
+                          orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),
                           inflight-limiter.ts (in-process per-key cap)
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
   helpers/                app.ts bootTestApp({ extraControllers? }) → { app, clock, db, provider: FakePaymentProvider (fake-provider.ts), close }, login.ts insertUser + loginAs,
+                          webhook.ts postWebhook, paidReservation, confirmedPurchase (→ giftToken from the log line),
                           factories.ts createGame(db, name?), createOffer(db, now, overrides? incl. gameId/category/description) + createPlayer(t, email?, role?) (session signed, no HTTP login)
 ```
 
