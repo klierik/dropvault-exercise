@@ -1,0 +1,164 @@
+import type { MyLimitView, OfferDetail, ReserveResponse, UnitCell } from '@dropvault/contracts';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PLAYER, renderApp, stubApi, UNAUTHENTICATED } from '../../app/test-app';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const ID = '2d8f4e3a-5f6c-4b7d-8e8f-9a0b1c2d3e4f';
+
+const offer = (o: Partial<OfferDetail> = {}): OfferDetail => ({
+  id: ID,
+  title: 'Gem pack',
+  gameId: '0b6f2c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d',
+  gameName: 'Astro Raiders',
+  category: 'currency_pack',
+  priceCents: 499,
+  stockType: 'pooled',
+  stockTotal: 50,
+  available: 10,
+  opensAt: '2026-12-08T10:00:00.000Z',
+  endsAt: '2026-12-09T10:00:00.000Z',
+  state: 'live',
+  paused: false,
+  perPlayerLimit: 5,
+  description: 'Shiny gems.',
+  reservationTtlSeconds: 420,
+  ...o,
+});
+
+const limit = (used: number, max = 5): MyLimitView => ({ limit: max, used, remaining: Math.max(0, max - used) });
+
+const UNITS: UnitCell[] = Array.from({ length: 10 }, (_, i) => ({ serial: i + 1, state: i === 0 ? 'sold' : 'free' }));
+
+const RESERVED: ReserveResponse = {
+  reservationId: 'r1',
+  offerId: ID,
+  holderIsGift: false,
+  serials: null,
+  qty: 1,
+  expiresAt: '2026-12-08T12:07:00.000Z',
+};
+
+const ok = (body: unknown) => ({ status: 200, body });
+
+function stub(o: { detail?: OfferDetail; my?: MyLimitView; units?: UnitCell[]; me?: 'player' | 'anon'; reserve?: { status: number; body: unknown } }) {
+  stubApi({
+    'GET /me': o.me === 'anon' ? UNAUTHENTICATED : ok(PLAYER),
+    [`GET /offers/${ID}`]: ok(o.detail ?? offer()),
+    [`GET /offers/${ID}/my-limit`]: ok(o.my ?? limit(0)),
+    [`GET /offers/${ID}/units`]: ok(o.units ?? UNITS),
+    'POST /reservations': o.reserve ?? { status: 201, body: RESERVED },
+  });
+}
+
+type Call = [string, RequestInit | undefined];
+const calls = (): Call[] => vi.mocked(fetch).mock.calls as Call[];
+const reserveBody = (): unknown => {
+  const call = calls().find(([url, init]) => url === '/api/reservations' && init?.method === 'POST');
+  return call ? JSON.parse(String(call[1]!.body)) : undefined;
+};
+
+describe('drop page', () => {
+  it('caps quantity at the smaller of available and remaining limit', async () => {
+    stub({ detail: offer({ available: 10 }), my: limit(3) }); // remaining 2
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    const qty = await screen.findByLabelText('Quantity');
+    await user.clear(qty);
+    await user.type(qty, '9');
+    await user.click(screen.getByRole('button', { name: 'Reserve' }));
+    await waitFor(() => expect(reserveBody()).toEqual({ offerId: ID, qty: 2 }));
+  });
+
+  it('asks an anonymous visitor to log in', async () => {
+    stub({ me: 'anon' });
+    renderApp(`/drops/${ID}`);
+    const link = await screen.findByRole('link', { name: 'Log in to reserve' });
+    expect(link).toHaveAttribute('href', `/login?next=${encodeURIComponent(`/drops/${ID}`)}`);
+    expect(screen.queryByRole('button', { name: 'Reserve' })).not.toBeInTheDocument();
+    expect(calls().some(([url]) => url.endsWith('/my-limit'))).toBe(false);
+  });
+
+  it('disables Reserve at the limit', async () => {
+    stub({ my: limit(5) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText("You've reached the limit for this drop")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
+    expect(screen.queryByLabelText('Quantity')).not.toBeInTheDocument();
+  });
+
+  it('disables Reserve while paused', async () => {
+    stub({ detail: offer({ paused: true }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText('Sales are paused')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
+  });
+
+  it('disables Reserve before the drop opens', async () => {
+    stub({ detail: offer({ state: 'upcoming' }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText(/Opens in/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
+  });
+
+  it('reserves and goes to the reservation page', async () => {
+    stub({});
+    const user = userEvent.setup();
+    const { router } = renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('button', { name: 'Reserve' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reservations/r1'));
+    expect(reserveBody()).toEqual({ offerId: ID, qty: 1 });
+  });
+
+  it('sends selected serials and a gift email', async () => {
+    stub({ detail: offer({ stockType: 'numbered', stockTotal: 10 }) });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('gridcell', { name: 'Serial 2, free' }));
+    await user.type(screen.getByLabelText(/Gift to/), 'friend@dropvault.test');
+    await user.click(screen.getByRole('button', { name: 'Reserve selected' }));
+    await waitFor(() => expect(reserveBody()).toEqual({ offerId: ID, serials: [2], giftEmail: 'friend@dropvault.test' }));
+  });
+
+  it('reserves any available serials by quantity', async () => {
+    stub({ detail: offer({ stockType: 'numbered', stockTotal: 10 }) });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('button', { name: 'Any available' }));
+    await waitFor(() => expect(reserveBody()).toEqual({ offerId: ID, qty: 1 }));
+  });
+
+  it('drops a taken serial from the selection after SERIAL_TAKEN', async () => {
+    stub({
+      detail: offer({ stockType: 'numbered', stockTotal: 10 }),
+      reserve: { status: 409, body: { error: { code: 'SERIAL_TAKEN', message: 'serial 2 is already taken' } } },
+    });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('gridcell', { name: 'Serial 2, free' }));
+    expect(screen.getByRole('gridcell', { name: 'Serial 2, free, selected' })).toBeInTheDocument();
+
+    // Between render and Reserve, someone else took serial 2: the refetch after the 409 shows it.
+    const taken = UNITS.map((u) => (u.serial === 2 ? { ...u, state: 'reserved_by_others' as const } : u));
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url) === `/api/offers/${ID}/units` && reserveBody() !== undefined) {
+        return new Response(JSON.stringify(taken), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(url, init);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Reserve selected' }));
+    expect(await screen.findByText('serial 2 is already taken')).toBeInTheDocument();
+    expect(await screen.findByRole('gridcell', { name: 'Serial 2, reserved by others' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reserve selected' })).toBeDisabled();
+  });
+
+  it('says so when the drop does not exist', async () => {
+    stubApi({ 'GET /me': ok(PLAYER) }); // every other path → 404
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByText('Drop not found')).toBeInTheDocument();
+  });
+});

@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { Layout } from './app/Layout';
 import { Placeholder } from './app/Placeholder';
 import { CatalogPage } from './features/catalog/CatalogPage';
+import { DropPage } from './features/drop/DropPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RoleRoute } from './features/auth/RoleRoute';
@@ -12,6 +13,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <CatalogPage /> },
+      { path: 'drops/:id', element: <DropPage /> },
       { path: 'login', element: <LoginPage /> },
       {
         element: <ProtectedRoute />,

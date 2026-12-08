@@ -31,6 +31,7 @@ src/
   app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
                           query-client.ts (any 401 from a query/mutation → session null → login; `shouldRetry`: 5xx/network once, 4xx never), test-app.tsx (renderApp(path), stubApi(replies))
   features/catalog/       CatalogPage (`/`), Filters, useOffers / useGames, query-params.ts (filters ⇄ URL, same keys as GET /offers; invalid keys dropped); picks push history (Back undoes), typing replaces
+  features/drop/          DropPage (`/drops/:id`, public; reserve needs a session: qty capped at min(available, my-limit remaining), numbered SerialPicker + "Any available", optional gift email), useDrop (offer/units/my-limit keys, 5 s refresh while live, useReserve invalidates on stale-stock codes)
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```

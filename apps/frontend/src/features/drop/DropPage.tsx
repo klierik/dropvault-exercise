@@ -1,0 +1,208 @@
+import type { MyLimitView, OfferDetail, ReserveRequest } from '@dropvault/contracts';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import {
+  Anchor,
+  Button,
+  Card,
+  Countdown,
+  EmptyState,
+  ErrorState,
+  formatPrice,
+  Group,
+  NumberInput,
+  SerialPicker,
+  Skeleton,
+  Stack,
+  StateBadge,
+  Text,
+  TextInput,
+  Title,
+  toast,
+} from '../../ui';
+import { useSession } from '../auth/useSession';
+import { useMyLimit, useOffer, useReserve, useUnits } from './useDrop';
+
+/** `/drops/:id`: details for everyone; reserving needs a session. */
+export function DropPage() {
+  const { id = '' } = useParams();
+  const offer = useOffer(id);
+
+  if (offer.isPending) return <Skeleton lines={6} height={24} />;
+  if (offer.error) {
+    if (offer.error instanceof ApiError && offer.error.status === 404) {
+      return (
+        <EmptyState
+          title="Drop not found"
+          action={
+            <Anchor component={Link} to="/">
+              Back to all drops
+            </Anchor>
+          }
+        />
+      );
+    }
+    return <ErrorState error={offer.error} onRetry={() => void offer.refetch()} retrying={offer.isFetching} />;
+  }
+
+  const o = offer.data;
+  return (
+    <Stack gap="lg">
+      <Stack gap={4}>
+        <Group gap="sm">
+          <Title order={2}>{o.title}</Title>
+          <StateBadge state={o.state} paused={o.paused} />
+        </Group>
+        <Text c="dimmed">
+          {o.gameName} · {o.category.replace('_', ' ')} · {formatPrice(o.priceCents)} each
+        </Text>
+      </Stack>
+      {o.description && <Text>{o.description}</Text>}
+      <Group gap="xl">
+        <Text>
+          <b>{o.available}</b> of {o.stockTotal} available
+        </Text>
+        <Text>Limit {o.perPlayerLimit} per player</Text>
+        {o.state === 'live' && (
+          <Text>
+            Ends in <Countdown to={o.endsAt} />
+          </Text>
+        )}
+      </Group>
+      <ReservePanel offer={o} />
+    </Stack>
+  );
+}
+
+function ReservePanel({ offer }: { offer: OfferDetail }) {
+  const session = useSession();
+  const loggedIn = session.user !== null;
+  const myLimit = useMyLimit(offer.id, loggedIn);
+
+  if (session.isPending) return <Skeleton lines={2} />;
+  if (!loggedIn) {
+    const next = encodeURIComponent(`/drops/${offer.id}`);
+    return (
+      <Card withBorder>
+        <Anchor component={Link} to={`/login?next=${next}`} fw={600}>
+          Log in to reserve
+        </Anchor>
+      </Card>
+    );
+  }
+  if (myLimit.isPending) return <Skeleton lines={2} />;
+  if (myLimit.error) return <ErrorState error={myLimit.error} onRetry={() => void myLimit.refetch()} />;
+  return <ReserveForm offer={offer} myLimit={myLimit.data} />;
+}
+
+/** Why Reserve is off, or null when the drop takes reservations. The server re-checks all of it. */
+function blockedReason(offer: OfferDetail, remaining: number): ReactNode {
+  if (offer.state === 'ended') return 'This drop has ended';
+  if (offer.paused) return 'Sales are paused';
+  if (offer.state === 'upcoming') {
+    return (
+      <>
+        Opens in <Countdown to={offer.opensAt} />
+      </>
+    );
+  }
+  if (offer.state === 'sold_out') return 'Sold out';
+  if (remaining === 0) return "You've reached the limit for this drop";
+  return null;
+}
+
+function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitView }) {
+  const navigate = useNavigate();
+  const reserve = useReserve(offer.id);
+  const numbered = offer.stockType === 'numbered';
+  const units = useUnits(offer.id, numbered, offer.state === 'live');
+
+  const [qty, setQty] = useState(1);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [giftEmail, setGiftEmail] = useState('');
+
+  const maxQty = Math.min(offer.available, myLimit.remaining);
+  const blocked = blockedReason(offer, myLimit.remaining);
+  const canReserve = blocked === null && maxQty > 0;
+
+  // A serial picked earlier that a refetch shows as taken is no longer a valid choice.
+  const free = new Set((units.data ?? []).filter((u) => u.state === 'free').map((u) => u.serial));
+  const selected = picked.filter((s) => free.has(s));
+
+  const submit = (body: Pick<ReserveRequest, 'qty' | 'serials'>): void => {
+    const gift = giftEmail.trim();
+    reserve.mutate(
+      { offerId: offer.id, ...body, ...(gift ? { giftEmail: gift } : {}) },
+      {
+        onSuccess: (r) => navigate(`/reservations/${r.reservationId}`),
+        onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not reach the server.'),
+      },
+    );
+  };
+  const reserveQty = (): void => submit({ qty: Math.max(1, Math.min(qty, maxQty)) });
+
+  const qtyInput = (label: string) => (
+    <NumberInput
+      label={label}
+      min={1}
+      max={maxQty}
+      value={qty}
+      onChange={(v) => setQty(typeof v === 'number' ? v : 1)}
+      w={140}
+    />
+  );
+
+  return (
+    <Card withBorder>
+      <Stack gap="md">
+        <Text c="dimmed" size="sm">
+          You hold or own {myLimit.used} of {myLimit.limit}. A reservation lasts {Math.round(offer.reservationTtlSeconds / 60)} minutes and cannot be
+          extended.
+        </Text>
+        {blocked !== null && (
+          <Text fw={600} role="status">
+            {blocked}
+          </Text>
+        )}
+
+        {numbered ? (
+          <>
+            {units.isPending ? (
+              <Skeleton lines={4} />
+            ) : units.error ? (
+              <ErrorState error={units.error} onRetry={() => void units.refetch()} />
+            ) : (
+              <SerialPicker cells={units.data} selected={selected} maxSelectable={canReserve ? maxQty : 0} onChange={setPicked} />
+            )}
+            <Group align="end">
+              <Button disabled={!canReserve || selected.length === 0} loading={reserve.isPending} onClick={() => submit({ serials: selected })}>
+                Reserve selected
+              </Button>
+              {canReserve && qtyInput('How many')}
+              <Button variant="light" disabled={!canReserve} loading={reserve.isPending} onClick={reserveQty}>
+                Any available
+              </Button>
+            </Group>
+          </>
+        ) : (
+          <Group align="end">
+            {canReserve && qtyInput('Quantity')}
+            <Button disabled={!canReserve} loading={reserve.isPending} onClick={reserveQty}>
+              Reserve
+            </Button>
+          </Group>
+        )}
+
+        <TextInput
+          label="Gift to (email, optional)"
+          description="Counts toward the recipient's limit, not yours"
+          type="email"
+          value={giftEmail}
+          onChange={(e) => setGiftEmail(e.currentTarget.value)}
+          maw={360}
+        />
+      </Stack>
+    </Card>
+  );
+}
