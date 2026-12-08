@@ -3,6 +3,7 @@ import { signWebhook } from '@dropvault/contracts/server';
 import request from 'supertest';
 import { expect } from 'vitest';
 import { env } from '../../src/config/env.js';
+import { RefundService } from '../../src/payments/refund.service.js';
 import type { TestApp } from './app.js';
 import { createOffer, createPlayer, type OfferOverrides } from './factories.js';
 
@@ -26,20 +27,23 @@ export function webhookBody(t: TestApp, p: PaymentRef, type: WebhookType): strin
 
 /**
  * POSTs a webhook signed with WEBHOOK_SECRET over the exact bytes sent. `body` overrides the payload (still signed
- * unless `signature` is given); `signature: null` sends no X-Signature header.
+ * unless `signature` is given); `signature: null` sends no X-Signature header. Refunds run in the background after the
+ * response; unless `settle: false`, this waits for them too, so a test can assert on them right away.
  */
-export function postWebhook(
+export async function postWebhook(
   t: TestApp,
   p: PaymentRef,
   type: WebhookType = 'payment.succeeded',
-  opts: { body?: string; signature?: string | null } = {},
+  opts: { body?: string; signature?: string | null; settle?: boolean } = {},
 ): Promise<request.Response> {
   const body = opts.body ?? webhookBody(t, p, type);
   const signature =
     opts.signature === undefined ? signWebhook(env.WEBHOOK_SECRET, body, Math.floor(t.clock.now().getTime() / 1000)) : opts.signature;
   const req = request(t.app.getHttpServer()).post('/webhooks/payment').set('content-type', 'application/json');
   if (signature !== null) req.set('x-signature', signature);
-  return req.send(body);
+  const res = await req.send(body);
+  if (opts.settle !== false) await t.app.get(RefundService).drain();
+  return res;
 }
 
 /** Reserve + checkout over HTTP; the payment is the provider's latest one. */

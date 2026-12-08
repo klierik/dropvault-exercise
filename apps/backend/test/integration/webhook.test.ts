@@ -34,6 +34,7 @@ describe('POST /webhooks/payment', () => {
   });
   afterEach(() => {
     t.provider.failRefunds = 0;
+    t.provider.holdRefunds = null;
     vi.restoreAllMocks();
   });
   afterAll(() => t?.close());
@@ -366,6 +367,24 @@ describe('POST /webhooks/payment', () => {
       expect((await order(orderId)).status).toBe('refunded');
       expect((await payment(second.providerPaymentId)).status).toBe('refunded');
       expect((await stock(offerId)).sold).toBe(0);
+    });
+
+    it('the webhook answers before the provider refund completes; the refund then finishes in the background', async () => {
+      const { offerId, payment: p } = await paidReservation(t, { qty: 1, offer: { stockTotal: 1 } });
+      lapse();
+      await rival(offerId, { qty: 1 }, true);
+      let release!: () => void;
+      t.provider.holdRefunds = new Promise((r) => (release = r));
+
+      const res = await postWebhook(t, p, 'payment.succeeded', { settle: false });
+      expect(res.status).toBe(200);
+      expect(res.body.outcome).toBe('late_refunded');
+      expect((await payment(p.providerPaymentId)).status).toBe('refund_pending');
+
+      release();
+      await t.app.get(RefundService).drain();
+      expect((await payment(p.providerPaymentId)).status).toBe('refunded');
+      expect(refundsOf(p.providerPaymentId)).toBe(1);
     });
 
     it('refund provider down → still 200 late_refunded, refund_pending; a later flush refunds exactly once', async () => {

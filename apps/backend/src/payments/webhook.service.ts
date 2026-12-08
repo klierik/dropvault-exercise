@@ -31,7 +31,7 @@ export class WebhookService {
    * Design spec §7.2–§7.3. Unsigned or tampered → 401 and a 'rejected' row that claims no event id, so a forgery
    * cannot pre-empt the real event. Signed but malformed → 400, same kind of row. Otherwise one transaction: the
    * unique event id makes a redelivery a 'duplicate', and each payment transition is one conditional UPDATE, so
-   * every payment and every order gets exactly one outcome. Refunds are sent to the provider after commit.
+   * every payment and every order gets exactly one outcome. Refunds are sent to the provider after commit, in the background.
    */
   async handle(rawBody: Buffer, signature?: string): Promise<{ outcome: WebhookOutcome }> {
     const now = this.clock.now();
@@ -72,7 +72,7 @@ export class WebhookService {
       return result;
     });
 
-    if (outcome === 'duplicate_payment_refunded' || outcome === 'late_refunded') await this.refunds.flushPending();
+    if (outcome === 'duplicate_payment_refunded' || outcome === 'late_refunded') this.refunds.kick();
     return { outcome };
   }
 

@@ -37,7 +37,7 @@ src/            main.ts, app.module.ts, health.controller.ts
                           (lockHolder, reserveUnits, diagnose, stockCounts, createUnits)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)
-  payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit via RefundService.flushPending);
+  payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit, in the background, via RefundService.kick → flushPending);
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
                           PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),
