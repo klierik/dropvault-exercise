@@ -76,7 +76,9 @@ export const offers = pgTable(
   ],
 );
 
-export const reservations = pgTable('reservations', {
+export const reservations = pgTable(
+  'reservations',
+  {
   id: uuid('id').primaryKey().defaultRandom(),
   offerId: uuid('offer_id')
     .notNull()
@@ -93,7 +95,10 @@ export const reservations = pgTable('reservations', {
   status: reservationStatus('status').notNull(),
   expiresAt: tstz('expires_at').notNull(),
   createdAt: tstz('created_at').notNull(),
-});
+  },
+  // GET /me/reservations (every logged-in page's nav): held rows by buyer; expired and converted rows pile up.
+  (t) => [index('reservations_buyer_held_idx').on(t.buyerId, t.expiresAt).where(sql`status = 'held'`)],
+);
 
 export const orders = pgTable(
   'orders',

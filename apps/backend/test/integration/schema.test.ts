@@ -110,6 +110,14 @@ describe('schema constraints', () => {
     expect(rows.map((r) => r.indexname)).toEqual(['orders_buyer_idx', 'orders_holder_idx', 'units_order_idx']);
   });
 
+  it('my reservations read is indexed: held reservations by buyer and expiry', async () => {
+    const { rows } = await t.db.execute<{ indexdef: string }>(
+      sql`select indexdef from pg_indexes where indexname = 'reservations_buyer_held_idx'`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.indexdef).toMatch(/\(buyer_id, expires_at\) WHERE \(status = 'held'/);
+  });
+
   it('a second bootTestApp starts from empty tables', async () => {
     const again = await bootTestApp();
     try {

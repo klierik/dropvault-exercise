@@ -1,0 +1,1 @@
+CREATE INDEX "reservations_buyer_held_idx" ON "reservations" USING btree ("buyer_id","expires_at") WHERE status = 'held';
