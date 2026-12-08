@@ -9,7 +9,7 @@ Design choices and trade-offs: [`DECISIONS.md`](DECISIONS.md).
 Needs Docker (with compose). From a clean clone:
 
 ```bash
-docker compose up -d --build                                   # Postgres, payment mock, backend (migrates on start)
+docker compose up -d --build --wait                            # Postgres, payment mock, backend; returns once all are healthy (migrated)
 docker compose exec backend node apps/backend/dist/seed/cli.js # demo data: wipes and reseeds the database
 ```
 
@@ -43,7 +43,7 @@ pnpm --filter backend test:proof   # the four proof tests, against the running s
 The proof tests talk HTTP only to `API_URL` (default `http://localhost:3000`) and `MOCK_URL` (default `http://localhost:4000`, key `MOCK_API_KEY`). Each creates its own drop and prints one line, e.g. `PROOF 1 PASS stock_total=50 available=0 reserved=0 sold=50 confirmed=50`:
 
 1. 500 players reserve-and-pay in parallel on 50 pooled units → exactly 50 confirmed, stock 0.
-2. (a) players race for serial #7 → one winner; (b) one player fires 20 parallel reserves at limit 2 → at most 2 held.
+2. (a) players race for serial #7 → one winner; (b) one player fires 20 parallel reserves at limit 2 → at most 2 held (the per-player in-flight cap of 3 answers most with 429, so 3 race the database limit; at least one must get its 409).
 3. The same `succeeded` webhook ×3, then a late `failed` → one confirmed order, stock sold once.
 4. A hold lapses on the controlled clock (no real waiting) → another player reserves the units; the late payment is refunded.
 

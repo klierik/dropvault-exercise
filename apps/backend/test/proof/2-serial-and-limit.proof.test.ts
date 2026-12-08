@@ -29,6 +29,9 @@ it('proof 2b: one player fires 20 parallel reserves at limit 2 → at most 2 uni
     );
     // Refusals: 409 over the limit, 429 from the per-player in-flight cap. Never anything else.
     expect(statuses.filter((s) => s !== 201 && s !== 409 && s !== 429)).toEqual([]);
+    // The cap lets 3 through at once; at least one of those must have met the limit in the database (409),
+    // or this proof never challenged the per-player limit at all.
+    expect(statuses.filter((s) => s === 409).length).toBeGreaterThanOrEqual(1);
     const held = statuses.filter((s) => s === 201).length;
     expect(held).toBeGreaterThanOrEqual(1);
     expect(held).toBeLessThanOrEqual(2);

@@ -16,7 +16,7 @@ docker compose ps --format '{{.Service}} {{.Status}}'
 Need `postgres`, `payment-mock`, `backend` all `(healthy)`. If not:
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
 Seeded? `curl -s -o /dev/null -w '%{http_code}\n' -H 'content-type: application/json' -d '{"email":"admin@dropvault.test","password":"dropvault"}' localhost:3000/auth/login` must print `200`. If not (or the run says `seeded load players: got 0`):
@@ -51,7 +51,7 @@ Expected end state:
 | 3 | `succeeded` ×3 then `failed` | 5 | 3 | 0 | 2 | 1 |
 | 4 | hold lapses on the controlled clock, late payment refunded | 3 | 0 | 3 | 0 | 0 |
 
-(2b may hold 1 instead of 2 if the in-flight cap refused the rest: available 19, reserved 1, still a PASS.)
+(2b: the per-player in-flight cap (3) answers most of the 20 with 429 at once, so the database limit is raced by 3 concurrent requests; the proof requires at least one 409 from that limit. It may hold 1 instead of 2: available 19, reserved 1, still a PASS.)
 
 ## 4. Report
 

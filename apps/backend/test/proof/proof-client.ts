@@ -38,7 +38,7 @@ async function call<T>(method: string, path: string, cookie?: Cookie, body?: unk
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (e) {
-    throw new Error(`backend not reachable at ${API_URL} (is the stack up? docker compose up -d --build)`, {
+    throw new Error(`backend not reachable at ${API_URL} (is the stack up? docker compose up -d --build --wait)`, {
       cause: e,
     });
   }
@@ -64,7 +64,7 @@ export async function adminSession(): Promise<Cookie> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: 'admin@dropvault.test', password: 'dropvault' }),
   }).catch((e: unknown) => {
-    throw new Error(`backend not reachable at ${API_URL} (is the stack up? docker compose up -d --build)`, {
+    throw new Error(`backend not reachable at ${API_URL} (is the stack up? docker compose up -d --build --wait)`, {
       cause: e,
     });
   });
