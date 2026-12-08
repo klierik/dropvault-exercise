@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SweeperRepository } from '../../src/sweeper/sweeper.repository.js';
 import { SweeperService } from '../../src/sweeper/sweeper.service.js';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 import { createOffer } from '../helpers/factories.js';
@@ -28,6 +29,8 @@ describe('sweeper', () => {
   });
   afterEach(() => {
     t.provider.failRefunds = 0;
+    t.provider.holdRefunds = null;
+    vi.restoreAllMocks();
   });
   afterAll(() => t?.close());
 
@@ -138,5 +141,42 @@ describe('sweeper', () => {
       'refunded',
     );
     expect(t.provider.refunds).toContain(payment.providerPaymentId);
+  });
+
+  it('works through lapsed holds in batches until none are left', async () => {
+    await sweeper.runOnce();
+    const offerId = (await createOffer(t.db, t.clock.now(), { stockTotal: 10, perPlayerLimit: 10 })).id;
+    for (let i = 0; i < 3; i++) await paidReservation(t, { offerId, qty: 1 });
+    t.clock.advance(TTL_MS);
+    const lock = vi.spyOn(SweeperRepository.prototype, 'lockLapsed');
+
+    expect(await sweeper.runOnce({ batchSize: 2 })).toEqual({ expiredReservations: 3, releasedUnits: 3, refunded: 0 });
+    expect(lock).toHaveBeenCalledTimes(2);
+    expect(lock.mock.calls.every((c) => c[2] === 2)).toBe(true);
+  });
+
+  it('runs one sweep at a time: a second waits for the first to finish', async () => {
+    await sweeper.runOnce();
+    const { offerId, payment } = await paidReservation(t, { qty: 1 });
+    t.clock.advance(TTL_MS);
+    await t.db.execute(sql`update offers set paused_at = ${t.clock.now()} where id = ${offerId}`);
+    t.provider.failRefunds = 1;
+    expect((await postWebhook(t, payment)).body.outcome).toBe('late_refunded');
+
+    let release!: () => void;
+    t.provider.holdRefunds = new Promise<void>((r) => (release = r));
+    const first = sweeper.runOnce();
+    await new Promise((r) => setTimeout(r, 100)); // first is now waiting on the provider's refund
+    let secondDone = false;
+    const second = sweeper.runOnce().then((r) => {
+      secondDone = true;
+      return r;
+    });
+    await new Promise((r) => setTimeout(r, 100));
+
+    expect(secondDone).toBe(false);
+    release();
+    expect(await first).toEqual({ expiredReservations: 1, releasedUnits: 1, refunded: 1 });
+    expect(await second).toEqual(ZERO);
   });
 });

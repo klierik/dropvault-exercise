@@ -10,11 +10,13 @@ export class SweeperRepository {
   /**
    * Row-locks every lapsed 'held' reservation until commit. SKIP LOCKED: one a webhook or checkout holds right now is
    * left for the next run, so the sweeper never frees units a confirming webhook is about to sell, and never waits.
+   * At most `limit` rows, so one transaction never locks every hold of a big drop at once.
    */
-  async lockLapsed(tx: Tx, now: Date): Promise<string[]> {
+  async lockLapsed(tx: Tx, now: Date, limit: number): Promise<string[]> {
     const { rows } = await tx.execute<{ id: string }>(sql`
       select id from reservations where status = 'held' and expires_at <= ${now}
       order by id
+      limit ${limit}
       for update skip locked`);
     return rows.map((r) => r.id);
   }

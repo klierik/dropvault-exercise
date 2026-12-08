@@ -42,8 +42,8 @@ src/            main.ts, app.module.ts, health.controller.ts
   payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit, in the background, via RefundService.kick → flushPending);
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
                           PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
-  sweeper/                SweeperService.runOnce(): locks lapsed 'held' reservations FOR UPDATE SKIP LOCKED, frees their units, marks them and their
-                          awaiting_payment orders 'expired', then RefundService.flushPending(); bookkeeping only. Interval SWEEP_INTERVAL_MS,
+  sweeper/                SweeperService.runOnce({ batchSize? = 1000 }): one sweep at a time (exclusive queue); per batch locks lapsed 'held' reservations FOR UPDATE SKIP LOCKED, marks them and their
+                          awaiting_payment orders 'expired', frees their units; then RefundService.flushPending(); bookkeeping only. Interval SWEEP_INTERVAL_MS,
                           started in main.ts (never in bootTestApp; tests call runOnce)
   test-api/               imported only when CLOCK_MODE=controllable; @Roles('admin'), 404 unless CLOCK is a ControllableClock:
                           GET /__test/clock, POST /__test/clock/advance {ms} | reset, POST /__test/sweep, POST /__test/sessions {count ≤ 600} (load-* players),
