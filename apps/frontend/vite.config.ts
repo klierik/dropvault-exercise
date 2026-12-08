@@ -37,5 +37,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
+    // A browser zone other than UTC, so tests catch local-vs-UTC mix-ups (DateTimeRangePicker).
+    env: { TZ: 'America/New_York' },
   },
 });
