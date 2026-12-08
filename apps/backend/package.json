@@ -10,6 +10,7 @@
     "seed": "pnpm --filter @dropvault/contracts build && nest build -p tsconfig.seed.json && node --env-file-if-exists=.env dist-seed/seed/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:proof": "vitest run -c vitest.proof.config.ts",
     "db:generate": "NODE_OPTIONS=--conditions=source drizzle-kit generate --name"
   },
   "dependencies": {
