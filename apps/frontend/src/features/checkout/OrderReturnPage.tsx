@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { serverClock, useServerNow } from '../../api/server-clock';
 import { Anchor, Card, EmptyState, ErrorState, Group, Loader, Skeleton, Stack, Text, Title } from '../../ui';
 import { myReservationsKey } from '../reservations/useMyReservations';
+import { failedAndLapsed, latestPaymentFailed } from './order-verdict';
 import { useOrder } from './useCheckout';
 
 /** After this long without a verdict, say that the provider is slow (the page keeps polling). */
@@ -50,16 +51,8 @@ export function OrderReturnPage() {
   );
 }
 
-/**
- * The provider said `failed` but the hold still lasts: the order stays `awaiting_payment` on purpose (the player may
- * retry), so the verdict is in the payments. A newer `pending` payment (a retry) means waiting again.
- */
-export function latestPaymentFailed(order: OrderView): boolean {
-  const payments = order.payments ?? [];
-  return payments.length > 0 && payments.every((p) => p.status !== 'pending') && payments.at(-1)!.status === 'failed';
-}
-
 function Verdict({ order }: { order: OrderView }) {
+  const now = useServerNow();
   const back = (
     <Anchor component={Link} to={`/drops/${order.offerId}`}>
       Back to the drop
@@ -70,6 +63,17 @@ function Verdict({ order }: { order: OrderView }) {
   switch (order.status) {
     case 'awaiting_payment':
       if (!latestPaymentFailed(order)) return <Waiting />;
+      if (failedAndLapsed(order, now)) {
+        return (
+          <Stack gap="xs">
+            <Text fw={700} c="red" role="status">
+              Reservation expired before payment
+            </Text>
+            <Text c="dimmed">The payment failed and the hold has lapsed. No money was taken.</Text>
+            {back}
+          </Stack>
+        );
+      }
       return (
         <Stack gap="xs">
           <Text fw={700} c="red" role="status">

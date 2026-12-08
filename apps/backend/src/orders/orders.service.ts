@@ -38,7 +38,8 @@ export class OrdersService {
       ...(isGift && isBuyer ? { giftRecipientEmail: o.holderEmail } : {}),
       ...(isGift && !isBuyer ? { giftFromDisplayName: o.buyerDisplayName } : {}),
       ...receiptFor(o, user.id),
-      ...(isBuyer ? { payments: await this.orders.paymentsOf(this.db, o.id), reservationId: o.reservationId } : {}),
+      ...(isBuyer ? { payments: await this.orders.paymentsOf(this.db, o.id), reservationId: o.reservationId, reservationExpiresAt: o.reservationExpiresAt.toISOString() }
+        : {}),
     };
   }
 

@@ -177,6 +177,19 @@ describe('order return page', () => {
     expect(screen.queryByText('Waiting for payment confirmation…')).not.toBeInTheDocument();
   });
 
+  it('says the reservation expired once a failed payment\'s hold lapses, and stops polling', async () => {
+    serverClock.syncNow(NOW);
+    const failed = order({ reservationId: 'r1', reservationExpiresAt: at(1_500), payments: [{ status: 'failed', createdAt: NOW }] });
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /orders/o1': ok(failed) });
+    renderApp('/orders/o1/return');
+    expect(await screen.findByRole('link', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByText('Reservation expired before payment', {}, { timeout: 3_000 })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
+    const before = callsTo('/orders/o1').length;
+    await new Promise((r) => setTimeout(r, 2_000));
+    expect(callsTo('/orders/o1')).toHaveLength(before);
+  });
+
   it('waits again once a retry payment is pending', async () => {
     const retrying = order({
       reservationId: 'r1',

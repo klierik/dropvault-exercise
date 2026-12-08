@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CheckoutResponse, OrderView, ReservationView } from '@dropvault/contracts';
 import { api } from '../../api/client';
+import { serverClock } from '../../api/server-clock';
+import { failedAndLapsed } from './order-verdict';
 import { myReservationsKey } from '../reservations/useMyReservations';
 
 export const reservationKey = (id: string) => ['reservation', id] as const;
@@ -41,6 +43,10 @@ export function useOrder(id: string) {
   return useQuery({
     queryKey: orderKey(id),
     queryFn: () => api<OrderView>(`/orders/${id}`),
-    refetchInterval: (q) => (q.state.data?.status === 'awaiting_payment' ? ORDER_POLL_MS : false),
+    // A failed payment whose hold lapsed has nothing left to wait for (the sweeper may not have marked it yet).
+    refetchInterval: (q) => {
+      const o = q.state.data;
+      return o?.status === 'awaiting_payment' && !failedAndLapsed(o, serverClock.now()) ? ORDER_POLL_MS : false;
+    },
   });
 }

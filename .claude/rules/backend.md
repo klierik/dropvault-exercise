@@ -49,7 +49,7 @@ src/            main.ts, app.module.ts, health.controller.ts
   test-api/               imported only when CLOCK_MODE=controllable; @Roles('admin'), 404 unless CLOCK is a ControllableClock:
                           GET /__test/clock, POST /__test/clock/advance {ms} | reset, POST /__test/sweep, POST /__test/sessions {count ≤ 600} (load-* players),
                           POST /__test/seed (runSeed at the controlled now; wipes users)
-  orders/                 GET /orders/:id (buyer any status + payments + reservationId, gift recipient confirmed only, else 404), GET /me/purchases;
+  orders/                 GET /orders/:id (buyer any status + payments + reservationId/reservationExpiresAt, gift recipient confirmed only, else 404), GET /me/purchases;
                           GET /gifts/:token, POST /gifts/:token/claim (recipient only, else 404; unclaimed past expiry 410; single use by one conditional UPDATE, repeat 409);
                           orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),

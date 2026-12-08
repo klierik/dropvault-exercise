@@ -93,12 +93,17 @@ describe('orders and my purchases', () => {
       expect(asRecipient).not.toHaveProperty('giftRecipientEmail');
     });
 
-    it('buyer sees reservationId; gift recipient does not', async () => {
+    it('buyer sees reservationId and its expiry; gift recipient does not', async () => {
       const recipient = await createPlayer(t);
       const { orderId, buyer, reservationId } = await confirmedPurchase(t, { qty: 1, giftEmail: recipient.email });
 
-      expect((await getOrder(buyer.cookie, orderId)).body.reservationId).toBe(reservationId);
-      expect((await getOrder(recipient.cookie, orderId)).body).not.toHaveProperty('reservationId');
+      const asBuyer = (await getOrder(buyer.cookie, orderId)).body as OrderView;
+      expect(asBuyer.reservationId).toBe(reservationId);
+      const held = await http().get(`/reservations/${reservationId}`).set('cookie', buyer.cookie);
+      expect(asBuyer.reservationExpiresAt).toBe(held.body.expiresAt);
+      const asRecipient = (await getOrder(recipient.cookie, orderId)).body;
+      expect(asRecipient).not.toHaveProperty('reservationId');
+      expect(asRecipient).not.toHaveProperty('reservationExpiresAt');
     });
 
     it('recipient → 404 while the gift is still awaiting payment; buyer sees it', async () => {

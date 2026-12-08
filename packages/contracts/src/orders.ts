@@ -37,6 +37,8 @@ export interface OrderView {
   payments?: OrderPayment[];
   /** Buyer only: the reservation this order pays for (retry a failed payment from it). */
   reservationId?: string;
+  /** Buyer only: when that reservation lapses (after it, a failed payment cannot be retried). */
+  reservationExpiresAt?: string;
 }
 
 export type PurchaseGift =

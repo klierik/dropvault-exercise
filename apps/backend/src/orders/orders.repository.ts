@@ -7,6 +7,7 @@ import type { Db } from '../db/db.module.js';
 export interface OrderRow {
   id: string;
   reservationId: string;
+  reservationExpiresAt: Date;
   status: OrderStatus;
   offerId: string;
   offerTitle: string;
@@ -27,6 +28,7 @@ export interface OrderRow {
 type RawOrder = {
   id: string;
   reservation_id: string;
+  reservation_expires_at: Date;
   status: OrderStatus;
   offer_id: string;
   title: string;
@@ -48,7 +50,7 @@ type RawOrder = {
  * reservation's requested ones (sorted). Pooled → NULL: internal serials are never shown.
  */
 const ORDER_SELECT = sql`
-  select o.id, o.reservation_id, o.status, o.offer_id, off.title, o.qty, o.buyer_id, o.holder_id, b.display_name as buyer_name,
+  select o.id, o.reservation_id, r.expires_at as reservation_expires_at, o.status, o.offer_id, off.title, o.qty, o.buyer_id, o.holder_id, b.display_name as buyer_name,
          h.email as holder_email, o.receipt_id, o.created_at, o.confirmed_at, g.used_at, g.expires_at,
          case when off.stock_type = 'numbered' then coalesce(
            (select array_agg(u.serial order by u.serial) from units u where u.order_id = o.id),
@@ -65,6 +67,7 @@ function toRow(r: RawOrder): OrderRow {
   return {
     id: r.id,
     reservationId: r.reservation_id,
+    reservationExpiresAt: new Date(r.reservation_expires_at),
     status: r.status,
     offerId: r.offer_id,
     offerTitle: r.title,
