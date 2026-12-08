@@ -838,3 +838,9 @@ add UI fix:
 - on current page MainNAvigation button style missing as "current"
 ```
 → Claude traced the missing hand cursor to Mantine's `theme.cursorType` (default arrow) and set it to pointer, and made the nav entry for the open section use the light variant (`/admin` also on `/admin/drops`), with a test first (a45b6be).
+
+### 18.5 · 14:25 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the twelve deferred review minors with failing tests first (6f7d801): the range end covers its whole minute (the API's opensTo is inclusive), hints for price from above price to and for a page past the last result, an "Unknown game" pill when the game list fails, retry once on 5xx/network only, a busy retry and an "updating" loader, Back undoing filter picks, filter patches merged into the latest URL, and the missing page tests. Frontend suite 68/68.
