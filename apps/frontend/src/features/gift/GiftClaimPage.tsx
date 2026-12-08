@@ -53,10 +53,12 @@ export function GiftClaimPage() {
   const claim = useClaimGift(token);
 
   if (gift.isPending) return <Skeleton lines={3} height={24} />;
+  // A claim can 404 too (e.g. the order was refunded after the page loaded): same dead end as a GET 404.
+  const notFound = [gift.error, claim.error].some((e) => e instanceof ApiError && e.status === 404);
+  if (notFound) {
+    return <EmptyState title="Gift not found" hint="Check the link, or log in as the account the gift was sent to." />;
+  }
   if (gift.error) {
-    if (gift.error instanceof ApiError && gift.error.status === 404) {
-      return <EmptyState title="Gift not found" hint="Check the link, or log in as the account the gift was sent to." />;
-    }
     if (gift.error instanceof ApiError && gift.error.code === 'GIFT_EXPIRED') return <Expired />;
     return <ErrorState error={gift.error} onRetry={() => void gift.refetch()} retrying={gift.isFetching} />;
   }

@@ -97,6 +97,18 @@ describe('Gift claim page', () => {
     await screen.findByAltText('Receipt QR code');
   });
 
+  it('a claim answered 404 shows not found, not a Claim button that keeps failing', async () => {
+    stubApi({
+      'GET /me': ok(PLAYER),
+      [`GET /gifts/${TOKEN}`]: ok(gift()),
+      [`POST /gifts/${TOKEN}/claim`]: err(404, 'NOT_FOUND'),
+    });
+    renderApp(`/gift/${TOKEN}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Claim gift' }));
+    expect(await screen.findByText('Gift not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Claim gift' })).toBeNull();
+  });
+
   it('logged out goes to login and back', async () => {
     stubApi({ 'GET /me': UNAUTHENTICATED });
     const { router } = renderApp(`/gift/${TOKEN}`);
