@@ -1,5 +1,7 @@
 import type { GiftView } from '@dropvault/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { shouldRetry } from '../../app/query-client';
 import userEvent from '@testing-library/user-event';
 import QRCode from 'qrcode';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +10,7 @@ import { PLAYER, renderApp, stubApi, UNAUTHENTICATED } from '../../app/test-app'
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async () => 'data:image/png;base64,AA') } }));
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -70,7 +73,7 @@ describe('Gift claim page', () => {
 
   it("someone else's link is not found", async () => {
     stubApi({ 'GET /me': ok(PLAYER), [`GET /gifts/${TOKEN}`]: err(404, 'NOT_FOUND') });
-    renderApp(`/gift/${TOKEN}`);
+    renderApp(`/gift/${TOKEN}`, { retry: shouldRetry }); // the app's real retry policy, so a retried 4xx would show
     expect(await screen.findByText('Gift not found')).toBeInTheDocument();
     expect(screen.getByText(/log in as the account the gift was sent to/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
@@ -114,5 +117,62 @@ describe('Gift claim page', () => {
     const { router } = renderApp(`/gift/${TOKEN}`);
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(new URLSearchParams(router.state.location.search).get('next')).toBe(`/gift/${TOKEN}`);
+  });
+
+  it('offers to switch account on not found', async () => {
+    stubApi({
+      'GET /me': ok(PLAYER),
+      [`GET /gifts/${TOKEN}`]: err(404, 'NOT_FOUND'),
+      'POST /auth/logout': { status: 204 },
+    });
+    const { router } = renderApp(`/gift/${TOKEN}`);
+    const button = await screen.findByRole('button', { name: 'Log in as another account' });
+    // After logout the real backend answers GET /me with 401.
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === '/api/me' && callsTo('POST', '/auth/logout').length > 0
+        ? new Response(JSON.stringify(UNAUTHENTICATED.body), { status: 401, headers: { 'Content-Type': 'application/json' } })
+        : original(url, init),
+    );
+    await userEvent.click(button);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(`/gift/${TOKEN}`);
+    expect(callsTo('POST', '/auth/logout')).toHaveLength(1);
+  });
+
+  it('keeps the receipt when a background refresh fails', async () => {
+    stubApi({ 'GET /me': ok(PLAYER), [`GET /gifts/${TOKEN}`]: ok(gift({ claimedAt: NOW })) });
+    renderApp(`/gift/${TOKEN}`);
+    await screen.findByAltText('Receipt QR code');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === `/api/gifts/${TOKEN}`
+        ? new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } })
+        : original(url, init),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+    expect(screen.getByAltText('Receipt QR code')).toBeInTheDocument();
+  });
+
+  it('a refresh that finds the link expired shows it expired', async () => {
+    stubApi({ 'GET /me': ok(PLAYER), [`GET /gifts/${TOKEN}`]: ok(gift()) });
+    renderApp(`/gift/${TOKEN}`);
+    await screen.findByRole('button', { name: 'Claim gift' });
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === `/api/gifts/${TOKEN}`
+        ? new Response(JSON.stringify(err(410, 'GIFT_EXPIRED').body), { status: 410, headers: { 'Content-Type': 'application/json' } })
+        : original(url, init),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('This gift link has expired')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Claim gift' })).toBeNull();
   });
 });

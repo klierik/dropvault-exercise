@@ -67,7 +67,7 @@ export function PurchasesPage() {
       <Title order={2}>My purchases</Title>
       {purchases.isPending ? (
         <Skeleton lines={4} height={32} />
-      ) : purchases.error ? (
+      ) : purchases.error && !purchases.data ? (
         <ErrorState error={purchases.error} onRetry={() => void purchases.refetch()} retrying={purchases.isFetching} />
       ) : purchases.data.length === 0 ? (
         <EmptyState
@@ -79,7 +79,14 @@ export function PurchasesPage() {
           }
         />
       ) : (
-        <DataTable columns={columns} rows={purchases.data} rowKey={(p) => p.orderId} caption="Newest first" />
+        <>
+          {purchases.error && (
+            <Text c="red" size="sm" role="status">
+              Could not refresh your purchases; showing the last known list.
+            </Text>
+          )}
+          <DataTable columns={columns} rows={purchases.data} rowKey={(p) => p.orderId} caption="Newest first" />
+        </>
       )}
       <ReceiptModal item={receiptFor} onClose={() => setReceiptFor(null)} />
     </Stack>

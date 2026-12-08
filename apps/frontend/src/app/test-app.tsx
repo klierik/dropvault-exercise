@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type DefaultOptions } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -30,9 +30,13 @@ export const ADMIN = { id: 'u0', email: 'admin@dropvault.test', role: 'admin', d
 export const UNAUTHENTICATED: Reply = { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'log in' } } };
 
 /** The real route table in memory, with fresh query cache. */
-export function renderApp(path: string): RenderResult & { router: ReturnType<typeof createMemoryRouter> } {
+/** `queries` overrides the test default (no retries), e.g. `{ retry: shouldRetry }` to test the app's real retry policy. */
+export function renderApp(
+  path: string,
+  queries: DefaultOptions['queries'] = { retry: false },
+): RenderResult & { router: ReturnType<typeof createMemoryRouter> } {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const client = createQueryClient({ retry: false });
+  const client = createQueryClient(queries);
   const result = render(
     <QueryClientProvider client={client}>
       <UiProvider env="test">

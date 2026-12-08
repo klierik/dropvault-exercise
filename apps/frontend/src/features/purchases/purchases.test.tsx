@@ -1,13 +1,17 @@
 import type { PurchaseItem } from '@dropvault/contracts';
-import { screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import QRCode from 'qrcode';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER, renderApp, stubApi } from '../../app/test-app';
+import { UiProvider } from '../../ui';
+import { ReceiptModal } from './ReceiptModal';
 
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async () => 'data:image/png;base64,AA') } }));
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -73,5 +77,40 @@ describe('My purchases', () => {
     showPurchases([]);
     expect(await screen.findByText('No purchases yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /browse drops/i })).toHaveAttribute('href', '/');
+  });
+
+  it('keeps the table when a background refresh fails', async () => {
+    showPurchases([item({ receiptId: 'rcpt_abc' })]);
+    await screen.findByRole('button', { name: 'Receipt for Gem pack' });
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url) === '/api/me/purchases'
+        ? new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } })
+        : original(url, init),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Receipt for Gem pack' })).toBeInTheDocument();
+  });
+});
+
+describe('ReceiptModal', () => {
+  it('keeps showing the receipt while it closes', async () => {
+    // Default env: Mantine's close transition runs, as in the browser.
+    const { rerender } = render(
+      <UiProvider>
+        <ReceiptModal item={item({ receiptId: 'rcpt_abc' })} onClose={() => {}} />
+      </UiProvider>,
+    );
+    expect(await screen.findByText('rcpt_abc')).toBeInTheDocument();
+    rerender(
+      <UiProvider>
+        <ReceiptModal item={null} onClose={() => {}} />
+      </UiProvider>,
+    );
+    expect(screen.getByText('rcpt_abc')).toBeInTheDocument();
   });
 });
