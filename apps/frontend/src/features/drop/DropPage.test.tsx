@@ -2,6 +2,7 @@ import type { MyLimitView, OfferDetail, ReserveResponse, UnitCell } from '@dropv
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { serverClock } from '../../api/server-clock';
 import { PLAYER, renderApp, stubApi, UNAUTHENTICATED } from '../../app/test-app';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -160,5 +161,51 @@ describe('drop page', () => {
     stubApi({ 'GET /me': ok(PLAYER) }); // every other path → 404
     renderApp(`/drops/${ID}`);
     expect(await screen.findByText('Drop not found')).toBeInTheDocument();
+  });
+
+  it('opens for reservations when the opening countdown ends, without a reload', async () => {
+    const now = '2026-12-08T12:00:00.000Z';
+    serverClock.syncNow(now);
+    const opensAt = new Date(Date.parse(now) + 1_500).toISOString();
+    stub({ detail: offer({ state: 'upcoming', opensAt }) });
+    renderApp(`/drops/${ID}`);
+    expect(await screen.findByRole('button', { name: 'Reserve' })).toBeDisabled();
+    stub({ detail: offer({ state: 'live', opensAt }) });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reserve' })).toBeEnabled(), { timeout: 3_000 });
+  });
+
+  it("caps a gift by the drop's limit, not the buyer's remaining", async () => {
+    stub({ detail: offer({ available: 10, perPlayerLimit: 5 }), my: limit(5) }); // buyer at the limit
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.type(await screen.findByLabelText(/Gift to/), 'friend@dropvault.test');
+    const qty = await screen.findByLabelText('Quantity');
+    await user.clear(qty);
+    await user.type(qty, '9');
+    await user.click(screen.getByRole('button', { name: 'Reserve' }));
+    await waitFor(() => expect(reserveBody()).toEqual({ offerId: ID, qty: 5, giftEmail: 'friend@dropvault.test' }));
+  });
+
+  it('keeps the form and its input when a background refresh fails', async () => {
+    stub({
+      detail: offer({ stockType: 'numbered', stockTotal: 10 }),
+      reserve: { status: 409, body: { error: { code: 'SERIAL_TAKEN', message: 'serial 2 is already taken' } } },
+    });
+    const user = userEvent.setup();
+    renderApp(`/drops/${ID}`);
+    await user.click(await screen.findByRole('gridcell', { name: 'Serial 2, free' }));
+    await user.type(screen.getByLabelText(/Gift to/), 'friend@dropvault.test');
+
+    // The refetch after the 409 hits a 502 for every read.
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url).startsWith(`/api/offers/${ID}`) && reserveBody() !== undefined
+        ? new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } })
+        : original(url, init),
+    );
+    await user.click(screen.getByRole('button', { name: 'Reserve selected' }));
+    expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Gift to/)).toHaveValue('friend@dropvault.test');
+    expect(screen.getByRole('grid')).toBeInTheDocument();
   });
 });

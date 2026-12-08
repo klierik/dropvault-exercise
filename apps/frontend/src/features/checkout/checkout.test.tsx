@@ -67,6 +67,21 @@ describe('reservation page', () => {
     expect(callsTo('/reservations/r1/checkout')[0]![1]!.method).toBe('POST');
   });
 
+  it('leaves Pay usable after leaving for the pay page (Back restores the page)', async () => {
+    serverClock.syncNow(NOW);
+    const go = vi.spyOn(checkout.browser, 'assign').mockImplementation(() => {});
+    stubApi({
+      'GET /me': ok(PLAYER),
+      'GET /reservations/r1': ok(reservation()),
+      'POST /reservations/r1/checkout': { status: 201, body: { orderId: 'o1', payUrl: 'http://localhost:4000/pay/p1' } },
+    });
+    const user = userEvent.setup();
+    renderApp('/reservations/r1');
+    await user.click(await screen.findByRole('button', { name: 'Pay' }));
+    await waitFor(() => expect(go).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled());
+  });
+
   it('disables Pay when the hold lapses on the server clock', async () => {
     serverClock.syncNow(NOW);
     stubApi({ 'GET /me': ok(PLAYER), 'GET /reservations/r1': ok(reservation({ expiresAt: at(1_500) })) });

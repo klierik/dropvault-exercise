@@ -1,4 +1,5 @@
 import type { MyLimitView, OfferDetail, ReserveRequest } from '@dropvault/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -22,7 +23,7 @@ import {
   toast,
 } from '../../ui';
 import { useSession } from '../auth/useSession';
-import { useMyLimit, useOffer, useReserve, useUnits } from './useDrop';
+import { offerKey, useMyLimit, useOffer, useReserve, useUnits } from './useDrop';
 
 /** `/drops/:id`: details for everyone; reserving needs a session. */
 export function DropPage() {
@@ -30,7 +31,8 @@ export function DropPage() {
   const offer = useOffer(id);
 
   if (offer.isPending) return <Skeleton lines={6} height={24} />;
-  if (offer.error) {
+  // A failed background refresh keeps the last good data on screen (and the player's input); only a first load fails the page.
+  if (offer.error && !offer.data) {
     if (offer.error instanceof ApiError && offer.error.status === 404) {
       return (
         <EmptyState
@@ -58,6 +60,11 @@ export function DropPage() {
           {o.gameName} · {o.category.replace('_', ' ')} · {formatPrice(o.priceCents)} each
         </Text>
       </Stack>
+      {offer.error && (
+        <Text c="red" size="sm" role="status">
+          Could not refresh this drop; showing the last known state.
+        </Text>
+      )}
       {o.description && <Text>{o.description}</Text>}
       <Group gap="xl">
         <Text>
@@ -92,18 +99,18 @@ function ReservePanel({ offer }: { offer: OfferDetail }) {
     );
   }
   if (myLimit.isPending) return <Skeleton lines={2} />;
-  if (myLimit.error) return <ErrorState error={myLimit.error} onRetry={() => void myLimit.refetch()} />;
+  if (myLimit.error && !myLimit.data) return <ErrorState error={myLimit.error} onRetry={() => void myLimit.refetch()} />;
   return <ReserveForm offer={offer} myLimit={myLimit.data} />;
 }
 
 /** Why Reserve is off, or null when the drop takes reservations. The server re-checks all of it. */
-function blockedReason(offer: OfferDetail, remaining: number): ReactNode {
+function blockedReason(offer: OfferDetail, remaining: number, onOpen: () => void): ReactNode {
   if (offer.state === 'ended') return 'This drop has ended';
   if (offer.paused) return 'Sales are paused';
   if (offer.state === 'upcoming') {
     return (
       <>
-        Opens in <Countdown to={offer.opensAt} />
+        Opens in <Countdown to={offer.opensAt} onDone={onOpen} />
       </>
     );
   }
@@ -114,6 +121,7 @@ function blockedReason(offer: OfferDetail, remaining: number): ReactNode {
 
 function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitView }) {
   const navigate = useNavigate();
+  const client = useQueryClient();
   const reserve = useReserve(offer.id);
   const numbered = offer.stockType === 'numbered';
   const units = useUnits(offer.id, numbered, offer.state === 'live');
@@ -122,8 +130,12 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
   const [picked, setPicked] = useState<number[]>([]);
   const [giftEmail, setGiftEmail] = useState('');
 
-  const maxQty = Math.min(offer.available, myLimit.remaining);
-  const blocked = blockedReason(offer, myLimit.remaining);
+  // A gift counts toward the recipient's limit, which this page cannot know: cap by the drop's limit, the server decides.
+  const gifting = giftEmail.trim() !== '';
+  const remaining = gifting ? offer.perPlayerLimit : myLimit.remaining;
+  const maxQty = Math.min(offer.available, remaining);
+  // The opening countdown ran out: ask the server whether the drop is live now.
+  const blocked = blockedReason(offer, remaining, () => void client.invalidateQueries({ queryKey: offerKey(offer.id) }));
   const canReserve = blocked === null && maxQty > 0;
 
   // A serial picked earlier that a refetch shows as taken is no longer a valid choice.
@@ -170,7 +182,7 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
           <>
             {units.isPending ? (
               <Skeleton lines={4} />
-            ) : units.error ? (
+            ) : units.error && !units.data ? (
               <ErrorState error={units.error} onRetry={() => void units.refetch()} />
             ) : (
               <SerialPicker cells={units.data} selected={selected} maxSelectable={canReserve ? maxQty : 0} onChange={setPicked} />

@@ -18,7 +18,8 @@ export function OrderReturnPage() {
   const order = useOrder(id);
 
   if (order.isPending) return <Skeleton lines={3} height={24} />;
-  if (order.error) {
+  // A failed poll keeps the last answer on screen; polling goes on.
+  if (order.error && !order.data) {
     if (order.error instanceof ApiError && order.error.status === 404) {
       return (
         <EmptyState

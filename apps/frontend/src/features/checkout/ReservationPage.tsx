@@ -79,7 +79,7 @@ function Reservation({ r }: { r: ReservationView }) {
 
       <Group>
         {!alreadyPaid && (
-          <Button onClick={pay} disabled={expired} loading={checkout.isPending || checkout.isSuccess}>
+          <Button onClick={pay} disabled={expired} loading={checkout.isPending}>
             Pay
           </Button>
         )}
