@@ -1192,3 +1192,29 @@ status?
 update and push
 ```
 → Nothing else had changed; Claude logged this prompt and pushed it.
+
+## Session 26 — 2026-12-08 · Load test script
+
+### 26.1 · 20:21 UTC
+```text
+як запустити наантаження великої кількості користувачів одночасно?
+```
+→ Claude found no standalone load script and explained the two paths: proof test 1 (500 parallel reserve-and-pay) and a custom run that mints sessions for the seeded `load-001..600` players through `POST /__test/sessions` (max 600), plus what limits the numbers (pool of 30 connections, per-user in-flight cap, client on the same laptop).
+
+### 26.2 · 20:22 UTC
+```text
+так, додай scripts/load.mjs
+```
+→ `scripts/load.mjs`: N load players reserve at once on a new pooled drop (or `--offer`), optional `--pay` through checkout and signed webhook; prints status counts with error codes, p50/p95/p99 and stock. Run on the stack (300 → 100 units: 100×201, 200×409, p95 881 ms; 500 → 50 with pay: sold 50 once webhooks settled); a first run showed the error code missing (it lives at `error.code`) and was fixed. README and CLAUDE.md document it.
+
+### 26.3 · 20:24 UTC
+```text
+так, закоміть окремо
+```
+→ Committed only the script and its docs (32ed81e), leaving a parallel session's uncommitted changes untouched.
+
+### 26.4 · 20:25 UTC
+```text
+так, зроби обидва
+```
+→ Logged this session here and pushed `develop`.
