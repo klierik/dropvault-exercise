@@ -955,3 +955,23 @@ fix minor issues
 push and close
 ```
 → Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #16 and closed it.
+
+## Session 23 — 2026-12-08 · Task 17: back office UI
+
+### 23.1 · 15:27 UTC
+```text
+/brainstorming Виконай "Task #17", оновлюй статус задачі в процесі виконання
+```
+→ Claude read issue #17 (including the deferred Mantine CSS trim), the admin API and the frontend, noted there is no `GET /admin/offers/:id` (limit/TTL come from the public offer), and proposed a short design: five `/admin/*` pages, a new `DateTimeInput` over Mantine `DateTimePicker` (the existing range picker rounds the end to `:59.999`, wrong for a drop's close time), stock polled every 2 s while live, then the CSS trim.
+
+### 23.2 · 15:29 UTC
+```text
+approve
+```
+→ Claude wrote the short design and a four-task plan with five review-focus cases (no polling on a non-live drop, double-click on Pause, out-of-range limit/TTL, hand-edited orders URL, unknown order id).
+
+### 23.3 · 15:31 UTC
+```text
+native, go ahead
+```
+→ Claude executed the plan inline with tests first, ticking plan and issue #17 boxes: routes and create-drop form (4305562), drops list, live stock and kill switch (9ce4e40; a double-click test caught two POSTs and led to a synchronous guard), orders and webhook history (500789b), and the Mantine CSS trim (835b359: 43.2 → 21.4 kB gzip, checked by matching every `m_*` class in the JS against the CSS). An intermittent catalog test failure turned out to be a real race (its own debounced search echo overwrote later typing), fixed separately with a deterministic test (da0ada4). The browser extension was not connected, so the manual run went over HTTP (pause → player 409 `PAUSED`, order detail shows the webhook) and the visual page check was not done. A fresh reviewer found no critical issues; Claude fixed the list toggle going stale after a pause and a stale offer poll undoing a pause on screen, each with a failing test first (995626d), and deferred eleven minors.
