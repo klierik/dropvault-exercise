@@ -595,3 +595,49 @@ fix minor issues
 yes
 ```
 → Widened the skip pattern to `node_modules|dist|build|out|coverage|tmp|.<dot-dir>`. Checked that no tracked package file falls under it, and that a sample path list keeps only real source.
+
+### 12.3 · 09:04 UTC
+```text
+переклади
+```
+→ Asked for the previous reply in Ukrainian (logged from a parallel session; its output is not part of this log's commits).
+
+### 12.4 · 09:04 UTC
+```text
+так, відміть #6–#8
+```
+→ Approved ticking the task-list boxes for issues #6–#8 on GitHub (parallel session).
+
+## Session 13 — 2026-12-08 · Task 10: orders, My purchases, gifts
+
+### 13.1 · 09:05 UTC
+```text
+/brainstorming Виконай "Task #10", оновлюй статус задачі в процесі виконання
+```
+→ Read issue #10, the master plan, spec §5.2/§7/§9/§10 and the payments code; echoed the task back with a short design (who sees which order, fields by role, serials, purchases list, gift read and single-use claim) and the status-tracking plan (issue #10 boxes, then #10 in #1).
+
+### 13.2 · 09:07 UTC
+```text
+> Мета: гравець бачить лише свої покупки
+
+Чи доцільно тут використати RLS на рівні DB? Як це впливає на подарунки?
+```
+→ Weighed PostgreSQL RLS: needs a non-owner app role, `SET LOCAL app.user_id` per request, a bypass role for webhook/sweeper/admin/reserve; gifts turn the order policy into an `OR` over buyer and confirmed recipient; `units` cannot be under RLS; field rules stay in code. Recommended ownership filtered in SQL plus 404 tests, RLS recorded as deferred.
+
+### 13.3 · 09:09 UTC
+```text
+Без RLS, згадай у DECISIONS, пиши spec
+```
+→ Wrote the short design (approaches: SQL ownership chosen, RLS deferred, load-then-compare rejected; contracts; seven calls) in the local spec folder.
+
+### 13.4 · 09:11 UTC
+```text
+Ок, пиши план
+```
+→ Wrote a three-task plan (order detail + purchases, gifts + claim, docs + status) with a Review Focus of five uncovered cases: parallel claims, malformed ids, unconfirmed/refunded gift for the recipient, admin on player routes, claim exactly at expiry.
+
+### 13.5 · 09:21 UTC
+```text
+native
+```
+→ Executed inline with TDD: `feat(orders)` order detail and purchases (plus a `units(order_id)` index), `feat(orders)` gift read and one-time claim, `docs:` DECISIONS authorization-and-gifts section with RLS deferred, status in CLAUDE.md and issues. A fresh reviewer found no critical issues; two minors were re-graded and fixed test-first (gift routes now require a confirmed order, so DECISIONS matches the code; `orders(buyer_id)`/`orders(holder_id)` indexes).
