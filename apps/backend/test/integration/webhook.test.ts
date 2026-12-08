@@ -161,6 +161,29 @@ describe('POST /webhooks/payment', () => {
     expect((await stock(offerId)).sold).toBe(2);
   });
 
+  it('a checkout holding the reservation lock does not deadlock with the confirming webhook', async () => {
+    const { reservationId, orderId, payment: p } = await paidReservation(t, { qty: 1 });
+    const lockWaiters = async () =>
+      Number(
+        (await one<{ n: string }>(sql`select count(*) as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`)).n,
+      );
+
+    let webhook: Promise<request.Response> | undefined;
+    // Same lock order as checkout: the reservation row, then the order row.
+    await t.db.transaction(async (tx) => {
+      await tx.execute(sql`select id from reservations where id = ${reservationId} for update`);
+      webhook = postWebhook(t, p).then((r) => r);
+      for (let i = 0; i < 500 && (await lockWaiters()) === 0; i++) await new Promise((r) => setTimeout(r, 10));
+      await tx.execute(sql`select id from orders where id = ${orderId} for update`);
+    });
+
+    const res = await webhook!;
+    expect(res.status).toBe(200);
+    expect(res.body.outcome).toBe('applied');
+    expect((await order(orderId)).status).toBe('confirmed');
+  });
+
   it('gift confirm → one gift_claims row for the recipient; only the token hash is stored', async () => {
     const log = vi.spyOn(Logger.prototype, 'log');
     const recipient = await createPlayer(t);

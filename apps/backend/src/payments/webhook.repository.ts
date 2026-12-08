@@ -87,8 +87,14 @@ export class WebhookRepository {
     await tx.execute(sql`update payments set status = 'refund_pending' where id = ${paymentId} and status = 'succeeded'`);
   }
 
-  /** The order row-locked until commit: only one payment can confirm it. */
+  /**
+   * The order row-locked until commit: only one payment can confirm it. Its reservation is locked first, in the same
+   * order as checkout (reservation, then order), so a checkout and a confirming webhook never deadlock.
+   */
   async lockOrder(tx: Tx, orderId: string): Promise<LockedOrder> {
+    await tx.execute(sql`
+      select r.id from reservations r join orders ord on ord.reservation_id = r.id
+      where ord.id = ${orderId} for update of r`);
     const { rows } = await tx.execute<{
       id: string;
       status: OrderStatus;
