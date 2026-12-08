@@ -41,6 +41,7 @@ src/            main.ts, app.module.ts, health.controller.ts
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
                           PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
   orders/                 GET /orders/:id (buyer any status, gift recipient confirmed only, else 404), GET /me/purchases;
+                          GET /gifts/:token, POST /gifts/:token/claim (recipient only, else 404; unclaimed past expiry 410; single use by one conditional UPDATE, repeat 409);
                           orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),
                           inflight-limiter.ts (in-process per-key cap)

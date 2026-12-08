@@ -19,6 +19,8 @@ export interface OrderRow {
   createdAt: Date;
   confirmedAt: Date | null;
   claimedAt: Date | null;
+  /** Gift claim link expiry; null when the order is not a confirmed gift. */
+  claimExpiresAt: Date | null;
 }
 
 type RawOrder = {
@@ -36,6 +38,7 @@ type RawOrder = {
   created_at: Date;
   confirmed_at: Date | null;
   used_at: Date | null;
+  expires_at: Date | null;
 };
 
 /**
@@ -44,7 +47,7 @@ type RawOrder = {
  */
 const ORDER_SELECT = sql`
   select o.id, o.status, o.offer_id, off.title, o.qty, o.buyer_id, o.holder_id, b.display_name as buyer_name,
-         h.email as holder_email, o.receipt_id, o.created_at, o.confirmed_at, g.used_at,
+         h.email as holder_email, o.receipt_id, o.created_at, o.confirmed_at, g.used_at, g.expires_at,
          case when off.stock_type = 'numbered' then coalesce(
            (select array_agg(u.serial order by u.serial) from units u where u.order_id = o.id),
            (select array_agg(s order by s) from unnest(r.requested_serials) s)
@@ -72,6 +75,7 @@ function toRow(r: RawOrder): OrderRow {
     createdAt: new Date(r.created_at),
     confirmedAt: r.confirmed_at ? new Date(r.confirmed_at) : null,
     claimedAt: r.used_at ? new Date(r.used_at) : null,
+    claimExpiresAt: r.expires_at ? new Date(r.expires_at) : null,
   };
 }
 
@@ -104,5 +108,21 @@ export class OrdersRepository {
          or (o.buyer_id = ${viewerId} and o.holder_id <> ${viewerId} and o.status in ('confirmed', 'refunded'))
       order by coalesce(o.confirmed_at, o.created_at) desc, o.id`);
     return rows.map(toRow);
+  }
+
+  /** The gift behind a claim token, only for its recipient. Tokens are looked up by their SHA-256 alone. */
+  async findGiftForRecipient(db: Db, tokenHash: string, recipientId: string): Promise<OrderRow | null> {
+    const { rows } = await db.execute<RawOrder>(sql`${ORDER_SELECT}
+      where g.token_hash = ${tokenHash} and g.recipient_id = ${recipientId}`);
+    return rows[0] ? toRow(rows[0]) : null;
+  }
+
+  /** Single use (design spec §9): one conditional UPDATE; false when not this recipient's, already used or expired. */
+  async claimGift(db: Db, tokenHash: string, recipientId: string, now: Date): Promise<boolean> {
+    const { rows } = await db.execute<{ id: string }>(sql`
+      update gift_claims set used_at = ${now}
+      where token_hash = ${tokenHash} and recipient_id = ${recipientId} and used_at is null and expires_at > ${now}
+      returning id`);
+    return rows.length === 1;
   }
 }
