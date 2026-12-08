@@ -798,3 +798,9 @@ A) nginx
 native
 ```
 → Claude implemented the four tasks itself with TDD (commits f265ebd, a8672ba, 0a2af2c, 479298e), then a fresh reviewer checked the whole branch. It found that any `/me` failure, not only 401, sent users to the login page, and that `safeNext` let `/\t/host` through; both were fixed with failing tests first (81ca009). Proof tests 5/5 against the stack with the new frontend service.
+
+### 17.5 · 13:59 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the review's deferred minors with failing tests first (85335b1): any 401 now ends the session through the query client, a failed logout keeps the session and shows a toast, and the API client no longer reads `Date.now()`. It also added a logout test. A second commit (8c06ef0) split vendor chunks (largest 315 kB), made nginx re-resolve the backend through Docker DNS (checked by recreating the backend container), and proxied `/api` without a trailing slash. Proof tests 5/5; full suite 394/394.
