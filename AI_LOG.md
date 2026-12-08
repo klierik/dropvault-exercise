@@ -572,3 +572,9 @@ native
 Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.
 ```
 → (Sent automatically when the usage limit reset.) Resumed from the progress ledger: the late path (pooled re-reserve, numbered never substitutes, ended/paused → refund) and DECISIONS 4 and 5. A fresh Opus reviewer then found a Critical bug in Claude's own design: a late payment sold units still tagged with its lapsed hold without any check, so a player whose newer hold already used the limit ended with 4 units at limit 2 (reproduced), and paused or ended drops still sold late. Fixed test-first: once the hold has lapsed the payment goes through the full reserve statement; `refunded` orders became terminal. Four minors deferred (a checkout/webhook lock-order deadlock that the provider retry recovers, SQL in the refund service, refund flush inside the request, pool connection held during the provider call).
+
+### 11.5 · 08:54 UTC
+```text
+fix minor issues
+```
+→ Fixed three of the four deferred minors, test-first: the webhook now locks the reservation before the order (same order as checkout; a regression test that held the reservation lock reproduced the deadlock as a 500), the refund SQL moved into `PaymentsRepository`, and refunds run in the background after the webhook answers (`RefundService.kick`, drained on shutdown). The fourth, a pool connection held during the provider call, stays as designed and is now pointed at the scale KPI in DECISIONS.
