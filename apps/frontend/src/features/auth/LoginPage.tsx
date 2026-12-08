@@ -1,0 +1,59 @@
+import { LoginRequest } from '@dropvault/contracts';
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import { Alert, Button, Card, Center, PasswordInput, Stack, Text, TextInput, Title } from '../../ui';
+import { safeNext } from './safe-next';
+import { useLogin, useSession } from './useSession';
+
+export function LoginPage() {
+  const [params] = useSearchParams();
+  const next = safeNext(params.get('next'));
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const login = useLogin();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  if (user && !login.isSuccess) return <Navigate to={next} replace />;
+
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    const parsed = LoginRequest.safeParse({ email: email.trim(), password });
+    if (!parsed.success) {
+      const fields = parsed.error.flatten().fieldErrors;
+      setErrors({ email: fields.email && 'Enter a valid email', password: fields.password && 'Enter your password' });
+      return;
+    }
+    setErrors({});
+    login.mutate(parsed.data, { onSuccess: () => navigate(next, { replace: true }) });
+  };
+
+  const failure = login.error instanceof ApiError && login.error.status === 401 ? 'Wrong email or password' : login.error ? 'Could not log in. Try again.' : null;
+
+  return (
+    <Center py="xl">
+      <Card w={400} maw="100%">
+        <form onSubmit={submit} noValidate>
+          <Stack>
+            <Title order={2}>Log in</Title>
+            {failure && (
+              <Alert color="red" role="alert">
+                {failure}
+              </Alert>
+            )}
+            <TextInput label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.currentTarget.value)} error={errors.email} required />
+            <PasswordInput label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.currentTarget.value)} error={errors.password} required />
+            <Button type="submit" loading={login.isPending} fullWidth>
+              Log in
+            </Button>
+            <Text size="xs" c="dimmed">
+              Demo accounts: admin@dropvault.test, player1@dropvault.test … player5@dropvault.test. Password: dropvault.
+            </Text>
+          </Stack>
+        </form>
+      </Card>
+    </Center>
+  );
+}

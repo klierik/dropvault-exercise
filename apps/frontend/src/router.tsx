@@ -1,0 +1,28 @@
+import type { RouteObject } from 'react-router';
+import { Layout } from './app/Layout';
+import { Placeholder } from './app/Placeholder';
+import { LoginPage } from './features/auth/LoginPage';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { RoleRoute } from './features/auth/RoleRoute';
+import { NotFound } from './pages/NotFound';
+
+export const routes: RouteObject[] = [
+  {
+    element: <Layout />,
+    children: [
+      { index: true, element: <Placeholder title="Drops" /> },
+      { path: 'login', element: <LoginPage /> },
+      {
+        element: <ProtectedRoute />,
+        children: [
+          { path: 'purchases', element: <Placeholder title="My purchases" /> },
+          {
+            element: <RoleRoute role="admin" />,
+            children: [{ path: 'admin/*', element: <Placeholder title="Back office" /> }],
+          },
+        ],
+      },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+];
