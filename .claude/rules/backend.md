@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 10 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`), admin offers API (create, list, stock, limit/TTL edit, pause/resume), checkout + payment webhooks (late payment, refunds), orders, my purchases and one-time gift claims. Not in compose yet.
+Status: Task 11 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`), admin offers API (create, list, stock, limit/TTL edit, pause/resume), checkout + payment webhooks (late payment, refunds), orders, my purchases and one-time gift claims, admin order history, sweeper, test-only API (`CLOCK_MODE=controllable`). Not in compose yet.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
