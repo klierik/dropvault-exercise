@@ -67,4 +67,29 @@ describe('catalog page', () => {
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeEnabled();
   });
+
+  it('keeps a trailing space while the user pauses mid-search', async () => {
+    stubApi({
+      ...base,
+      'GET /offers': { status: 200, body: page([OFFER]) },
+      'GET /offers?q=dragon': { status: 200, body: page([OFFER]) },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+    const search = await screen.findByRole('textbox', { name: 'Search' });
+    await user.type(search, 'dragon ');
+    await waitFor(() => expect(router.state.location.search).toBe('?q=dragon'));
+    await user.type(search, 'slayer');
+    expect(search).toHaveValue('dragon slayer');
+  });
+
+  it('inputs refuse values the API would drop (negative price, over-long search)', async () => {
+    stubApi({ ...base, 'GET /offers': { status: 200, body: page([OFFER]) } });
+    const user = userEvent.setup();
+    renderApp('/');
+    expect(await screen.findByRole('textbox', { name: 'Search' })).toHaveAttribute('maxlength', '100');
+    const priceFrom = screen.getByRole('textbox', { name: 'Price from' });
+    await user.type(priceFrom, '-5');
+    expect(priceFrom).toHaveValue('$5');
+  });
 });

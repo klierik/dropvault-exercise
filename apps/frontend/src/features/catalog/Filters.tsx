@@ -40,7 +40,8 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);
-    if (value.q !== seen.q) setSearch(value.q ?? '');
+    // Our own debounced push sends the trimmed text: don't overwrite "dragon " (mid-typing) with "dragon".
+    if (value.q !== seen.q && (value.q ?? '') !== search.trim()) setSearch(value.q ?? '');
     if (value.priceMin !== seen.priceMin || value.priceMax !== seen.priceMax) setPrice([value.priceMin, value.priceMax]);
   }
 
@@ -55,6 +56,7 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
       <TextInput
         label="Search"
         placeholder="Title"
+        maxLength={100}
         value={search}
         onChange={(e) => {
           setSearch(e.currentTarget.value);

@@ -84,4 +84,20 @@ describe('DateTimeRangePicker', () => {
     await user.click(screen.getByRole('button', { name: /any time/i }));
     expect(screen.getByText(/America\/New_York/)).toBeInTheDocument();
   });
+
+  it('one picked day with no end means open-ended: from that moment on', async () => {
+    const { user, onChange } = setup();
+    await user.click(screen.getByRole('button', { name: /any time/i }));
+    await user.click(screen.getByRole('button', { name: '10 December 2026' }));
+    await setTime(user, 'From time', '09:30');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onChange).toHaveBeenCalledWith({ from: '2026-12-10T14:30:00.000Z', to: null });
+  });
+
+  it('reapplying a from-only range keeps it open-ended', async () => {
+    const { user, onChange } = setup({ from: '2026-12-10T14:30:00.000Z', to: null });
+    await user.click(screen.getByRole('button', { name: /From 10 Dec 2026, 09:30/ }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onChange).toHaveBeenCalledWith({ from: '2026-12-10T14:30:00.000Z', to: null });
+  });
 });

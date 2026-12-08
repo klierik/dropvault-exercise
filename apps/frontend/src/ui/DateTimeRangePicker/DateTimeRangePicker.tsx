@@ -75,9 +75,10 @@ export function DateTimeRangePicker({
 
   const [startDay, endDay] = draft.range;
   const from = startDay ? toIso(startDay, draft.fromTime) : null;
-  const to = startDay ? toIso(endDay ?? startDay, draft.toTime) : null;
+  // One picked day and no end day = open-ended ("from that moment on"); click a day twice for a single day.
+  const to = endDay ? toIso(endDay, draft.toTime) : null;
   const reversed = from !== null && to !== null && from > to;
-  const canApply = from !== null && to !== null && !reversed;
+  const canApply = from !== null && (endDay === null || to !== null) && !reversed;
 
   const emit = (next: DateTimeRange) => {
     onChange(next);
@@ -123,6 +124,8 @@ export function DateTimeRangePicker({
               />
               <TimeInput
                 label="To time"
+                disabled={endDay === null}
+                description={endDay === null ? 'No end day: open-ended' : undefined}
                 value={draft.toTime}
                 onChange={(e) => {
                   const toTime = e.currentTarget.value;

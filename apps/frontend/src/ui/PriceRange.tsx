@@ -1,3 +1,4 @@
+import { MAX_PRICE } from '@dropvault/contracts';
 import { Group, NumberInput } from '@mantine/core';
 
 export type PriceRangeValue = [min: number | null, max: number | null];
@@ -19,6 +20,8 @@ export function PriceRange({
       <NumberInput
         label={`${label} from`}
         min={0}
+        max={MAX_PRICE}
+        allowNegative={false}
         decimalScale={2}
         prefix="$"
         value={toUnits(value[0])}
@@ -27,6 +30,8 @@ export function PriceRange({
       <NumberInput
         label="to"
         min={0}
+        max={MAX_PRICE}
+        allowNegative={false}
         decimalScale={2}
         prefix="$"
         value={toUnits(value[1])}
