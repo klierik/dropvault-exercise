@@ -949,3 +949,9 @@ commit the favicons
 fix minor issues
 ```
 → Claude fixed the four deferred review minors, each with a failing test first: a failed background refresh keeps the purchases list and the claimed gift's QR on screen (a 410/404 refresh still switches state); "Gift not found" offers "Log in as another account"; the receipt modal no longer goes blank while closing; the gift 404 test now runs with the real retry policy (shown to fail when 4xx retries are switched on) (153d0a1).
+
+### 21.5 · 15:25 UTC
+```text
+push and close
+```
+→ Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #16 and closed it.
