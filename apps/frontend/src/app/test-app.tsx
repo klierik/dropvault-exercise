@@ -5,7 +5,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { UiProvider } from '../ui';
 import { routes } from '../router';
 
-type Reply = { status: number; body?: unknown };
+/** `raw` sends a non-JSON body (e.g. nginx's HTML error page) instead of `body`. */
+type Reply = { status: number; body?: unknown; raw?: string };
 
 /** Stubs fetch with a reply per "METHOD /path" (path without the /api base). Unknown → 404. */
 export function stubApi(replies: Record<string, Reply>): void {
@@ -14,6 +15,7 @@ export function stubApi(replies: Record<string, Reply>): void {
     vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method ?? 'GET'} ${url.replace(/^\/api/, '')}`;
       const reply = replies[key] ?? { status: 404, body: { error: { code: 'NOT_FOUND', message: 'not found' } } };
+      if (reply.raw !== undefined) return new Response(reply.raw, { status: reply.status, headers: { 'Content-Type': 'text/html' } });
       return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
         status: reply.status,
         headers: { 'Content-Type': 'application/json' },

@@ -20,6 +20,13 @@ describe('session and role routes', () => {
     expect(router.state.location.search).toBe('?next=%2Fpurchases');
   });
 
+  it('a protected page shows an error, not the login form, when /me fails for another reason (backend down)', async () => {
+    stubApi({ 'GET /me': { status: 502, raw: '<html>Bad Gateway</html>' } });
+    const { router } = renderApp('/purchases');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load/i);
+    expect(router.state.location.pathname).toBe('/purchases');
+  });
+
   it('a player opening the back office gets Forbidden', async () => {
     stubApi({ 'GET /me': { status: 200, body: PLAYER } });
     renderApp('/admin');

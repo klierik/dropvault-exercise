@@ -4,9 +4,18 @@ import { api, ApiError } from '../../api/client';
 
 export const sessionKey = ['session'] as const;
 
-/** The logged-in user from GET /me; null when there is no session (401 is an answer, not an error). */
-export function useSession(): { user: SessionUser | null; isPending: boolean } {
-  const { data, isPending } = useQuery({
+export interface Session {
+  /** null when there is no session (401 is an answer, not an error). */
+  user: SessionUser | null;
+  isPending: boolean;
+  /** GET /me failed for another reason (backend down, 5xx): the session is unknown, not absent. */
+  error: Error | null;
+  refetch: () => void;
+}
+
+/** The logged-in user from GET /me. */
+export function useSession(): Session {
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: sessionKey,
     queryFn: async () => {
       try {
@@ -19,7 +28,7 @@ export function useSession(): { user: SessionUser | null; isPending: boolean } {
     retry: false,
     staleTime: 60_000,
   });
-  return { user: data ?? null, isPending };
+  return { user: data ?? null, isPending, error, refetch: () => void refetch() };
 }
 
 export function useLogin() {
