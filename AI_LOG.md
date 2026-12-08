@@ -850,3 +850,20 @@ fix minor issues
 push and close
 ```
 → Pushed `develop` (the pre-push hook ran typecheck, lint and the full suite), commented on issue #14 with the commits and checks, ticked it in #1 and closed it.
+
+## Session 19 — 2026-12-08 · Client-side load optimisation
+
+### 19.1 · 14:33 UTC
+```text
+check for client-side optimisation:
+[Image #1]
+
+for the js/css resources
+```
+→ The image was a DevTools Network screenshot of the catalog load. Claude found nginx served all ~1.13 MB of JS/CSS uncompressed (~295 kB gzipped), confirmed the asset caching was already right, and noted `/favicon.ico` falling through to the SPA shell. Lazy routes and per-component Mantine CSS were deferred. After a bare "yes", Claude turned on gzip in `nginx.conf` (assets and `/api` JSON) and made the favicon return 204, then checked the rebuilt container with curl.
+
+### 19.2 · 14:36 UTC
+```text
+commit gzip
+```
+→ Committed the nginx change with the matching rule-file update (6038b13).
