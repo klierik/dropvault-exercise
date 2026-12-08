@@ -13,7 +13,8 @@ export const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const SOURCE = /\.(ts|tsx|mts|js|mjs|jsx)$/;
 const WORKSPACES = /^(apps|packages)\/[^/]+\//;
-const SKIP = /(^|\/)(node_modules|dist|coverage)\//;
+// Generated, vendored or temporary trees inside a package (any dot-dir: .vite, .turbo, .cache, ...).
+const SKIP = /(^|\/)(node_modules|dist|build|out|coverage|tmp|\.[^/]+)\//;
 
 /** Repo-relative source files inside a workspace package that still exist. */
 export function relevantFiles(files, root = repoRoot) {
