@@ -1,4 +1,4 @@
-import { type ReservationView, ReserveRequest, type ReserveResponse } from '@dropvault/contracts';
+import { type MyReservation, type ReservationView, ReserveRequest, type ReserveResponse } from '@dropvault/contracts';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -24,5 +24,16 @@ export class ReservationsController {
     // A malformed id is "not found" too, so ids cannot be probed by their shape.
     if (!Uuid.safeParse(id).success) throw new DomainError('RESERVATION_NOT_FOUND', 404, 'reservation not found');
     return this.reservations.get(user, id);
+  }
+}
+
+/** The caller's ongoing reservations (as buyer); any logged-in role. */
+@Controller('me')
+export class MeReservationsController {
+  constructor(private readonly reservations: ReservationsService) {}
+
+  @Get('reservations')
+  mine(@CurrentUser() user: AuthUser): Promise<MyReservation[]> {
+    return this.reservations.mine(user);
   }
 }

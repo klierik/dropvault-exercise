@@ -37,7 +37,8 @@ src/            main.ts, app.module.ts, health.controller.ts
   inventory/              state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (catalog reads it);
                           reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
                           (lockHolder, reserveUnits, diagnose, sellHeld, releaseReservations, stockCounts, createUnits)
-  reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
+  reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404),
+                          GET /me/reservations (caller's held, unexpired holds as buyer, gifts included; filtered in SQL);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)
   payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit, in the background, via RefundService.kick → flushPending);
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
@@ -48,7 +49,7 @@ src/            main.ts, app.module.ts, health.controller.ts
   test-api/               imported only when CLOCK_MODE=controllable; @Roles('admin'), 404 unless CLOCK is a ControllableClock:
                           GET /__test/clock, POST /__test/clock/advance {ms} | reset, POST /__test/sweep, POST /__test/sessions {count ≤ 600} (load-* players),
                           POST /__test/seed (runSeed at the controlled now; wipes users)
-  orders/                 GET /orders/:id (buyer any status, gift recipient confirmed only, else 404), GET /me/purchases;
+  orders/                 GET /orders/:id (buyer any status + payments + reservationId, gift recipient confirmed only, else 404), GET /me/purchases;
                           GET /gifts/:token, POST /gifts/:token/claim (recipient only, else 404; unclaimed past expiry 410; single use by one conditional UPDATE, repeat 409);
                           orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)
   common/                 domain-error.ts, error.filter.ts, server-now.middleware.ts, ids.ts, zod.pipe.ts (body → 400 VALIDATION),

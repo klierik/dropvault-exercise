@@ -35,6 +35,8 @@ export interface OrderView {
   receiptId?: string;
   /** Buyer only. */
   payments?: OrderPayment[];
+  /** Buyer only: the reservation this order pays for (retry a failed payment from it). */
+  reservationId?: string;
 }
 
 export type PurchaseGift =

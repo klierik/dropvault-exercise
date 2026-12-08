@@ -29,6 +29,24 @@ export interface ReserveResponse {
   expiresAt: string;
 }
 
+/** One row of GET /me/reservations: a hold the caller pays for, still held and unexpired. Newest first. */
+export interface MyReservation {
+  reservationId: string;
+  offerId: string;
+  offerTitle: string;
+  qty: number;
+  /** Numbered offers only. */
+  serials: number[] | null;
+  /** Unit price, as in ReservationView. */
+  priceCents: number;
+  expiresAt: string;
+  holderIsGift: boolean;
+  /** Gifts only. */
+  giftRecipientEmail?: string;
+  /** Set once checkout has started; the hold can still be paid from its page. */
+  orderId: string | null;
+}
+
 export const RESERVATION_STATUSES = ['held', 'converted', 'expired'] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 

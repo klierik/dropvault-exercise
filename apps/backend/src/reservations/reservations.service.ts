@@ -1,4 +1,4 @@
-import type { ReservationView, ReserveRequest, ReserveResponse } from '@dropvault/contracts';
+import type { MyReservation, ReservationView, ReserveRequest, ReserveResponse } from '@dropvault/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/token.js';
 import { CLOCK, type Clock } from '../clock/clock.js';
@@ -141,5 +141,24 @@ export class ReservationsService {
       priceCents: r.priceCents,
       orderId: r.orderId,
     };
+  }
+
+  async mine(user: AuthUser): Promise<MyReservation[]> {
+    const rows = await this.reservations.listHeldForBuyer(this.db, user.id, this.clock.now());
+    return rows.map((r) => {
+      const holderIsGift = r.holderId !== user.id;
+      return {
+        reservationId: r.id,
+        offerId: r.offerId,
+        offerTitle: r.offerTitle,
+        qty: r.qty,
+        serials: r.serials,
+        priceCents: r.priceCents,
+        expiresAt: r.expiresAt.toISOString(),
+        holderIsGift,
+        ...(holderIsGift ? { giftRecipientEmail: r.holderEmail } : {}),
+        orderId: r.orderId,
+      };
+    });
   }
 }

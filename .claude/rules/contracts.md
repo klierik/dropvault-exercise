@@ -13,7 +13,7 @@ zod schemas (zod is a runtime dependency here) and TS types shared by backend, f
 src/
   enums.ts      readonly tuples + union types (DropState, UnitCellState, OrderStatus, PaymentStatus, UserRole, …)
   auth.ts       LoginRequest (zod), SessionUser
-  reservations.ts  ReserveRequest (zod: exactly one of qty/serials), ReserveResponse, ReservationView
+  reservations.ts  ReserveRequest (zod: exactly one of qty/serials), ReserveResponse, ReservationView, MyReservation
   orders.ts     CheckoutResponse
   catalog.ts    OfferListQuery (zod over query strings: prices in major units ≤ 2 dp, ISO instants with offset, strict), Game, OfferSummary, OfferDetail, OfferPage, UnitCell
   admin.ts      CreateOfferRequest, UpdateOfferRequest (zod: strict, endsAt > opensAt, at least one field), StockView

@@ -20,6 +20,19 @@ export interface ReservationRow {
   orderId: string | null;
 }
 
+export interface MyReservationRow {
+  id: string;
+  offerId: string;
+  offerTitle: string;
+  qty: number;
+  serials: number[] | null;
+  priceCents: number;
+  expiresAt: Date;
+  holderId: string;
+  holderEmail: string;
+  orderId: string | null;
+}
+
 @Injectable()
 export class ReservationsRepository {
   /** Input validation only (serial range, pooled vs numbered); decides nothing about stock. */
@@ -98,5 +111,42 @@ export class ReservationsRepository {
       priceCents: r.price_cents,
       orderId: r.order_id,
     };
+  }
+
+  /** My reservations: holds `buyerId` pays for, still held and unexpired at `now`. Newest first. */
+  async listHeldForBuyer(db: Db, buyerId: string, now: Date): Promise<MyReservationRow[]> {
+    const { rows } = await db.execute<{
+      id: string;
+      offer_id: string;
+      title: string;
+      qty: number;
+      requested_serials: number[] | null;
+      stock_type: 'pooled' | 'numbered';
+      price_cents: number;
+      expires_at: Date;
+      holder_id: string;
+      holder_email: string;
+      order_id: string | null;
+    }>(sql`
+      select r.id, r.offer_id, o.title, r.qty, r.requested_serials, o.stock_type, o.price_cents, r.expires_at,
+             r.holder_id, h.email as holder_email, ord.id as order_id
+      from reservations r
+      join offers o on o.id = r.offer_id
+      join users h on h.id = r.holder_id
+      left join orders ord on ord.reservation_id = r.id
+      where r.buyer_id = ${buyerId} and r.status = 'held' and r.expires_at > ${now}
+      order by r.created_at desc, r.id`);
+    return rows.map((r) => ({
+      id: r.id,
+      offerId: r.offer_id,
+      offerTitle: r.title,
+      qty: r.qty,
+      serials: r.stock_type === 'numbered' && r.requested_serials ? [...r.requested_serials].sort((a, b) => a - b) : null,
+      priceCents: r.price_cents,
+      expiresAt: new Date(r.expires_at),
+      holderId: r.holder_id,
+      holderEmail: r.holder_email,
+      orderId: r.order_id,
+    }));
   }
 }
