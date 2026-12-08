@@ -810,3 +810,31 @@ fix minor issues
 пуш і закрий #13
 ```
 → Pushed `develop` (the pre-push hook ran typecheck, lint and the full suite) and closed issue #13 with a summary of what was delivered.
+
+## Session 18 — 2026-12-08 · Task 14: catalog page and DateTimeRangePicker
+
+### 18.1 · 14:05 UTC
+```text
+❯ /brainstorming Виконай "Task #14", оновлюй статус задачі в процесі виконання
+```
+→ Claude read the Task 14 plan, issue #14, the catalog contract and the existing UI layer, then proposed a short design for the catalog and the DateTimeRangePicker (filters in the URL, ISO UTC from the picker, page reset, debounced search and price, a sort select) and asked for approval.
+
+### 18.2 · 14:07 UTC
+```text
+go ahead
+```
+→ Approval: Claude wrote the short design (`.claude/specs/2026-12-08-task14-catalog-design.md`) and a two-task plan (`.claude/plans/2026-12-08-task14-catalog.md`) after checking the Mantine 9 DatePicker/TimeInput API through the Mantine MCP.
+
+### 18.3 · 14:10 UTC
+```text
+native, go ahead
+```
+→ Claude implemented both tasks itself with TDD: the picker (32df791; tests run with TZ=America/New_York so a local-vs-UTC mix-up fails) and the catalog page with URL filters (fa14439), ticking issue #14 as each step finished. A fresh reviewer then checked the branch; its findings were fixed with failing tests first (2b4bdc4): a trailing space lost mid-search, a from-only range turned into a single day, and inputs that accepted values the URL parser drops.
+
+### 18.4 · 14:21 UTC
+```text
+add UI fix:
+- on MainNavigation button hover — show curpor pointer
+- on current page MainNAvigation button style missing as "current"
+```
+→ Claude traced the missing hand cursor to Mantine's `theme.cursorType` (default arrow) and set it to pointer, and made the nav entry for the open section use the light variant (`/admin` also on `/admin/drops`), with a test first (a45b6be).
