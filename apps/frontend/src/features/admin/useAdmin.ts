@@ -41,8 +41,14 @@ function useOfferChange<Vars>(id: string, send: (vars: Vars) => Promise<OfferDet
   const client = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSuccess: (detail) => {
+    onSuccess: async (detail) => {
+      // A poll of the offer sent before this change would land after it and show the old state: drop it first.
+      await client.cancelQueries({ queryKey: offerKey(id), exact: true });
       client.setQueryData(offerKey(id), detail);
+      // The list shows the answer at once too (its re-read below may fail or lag).
+      client.setQueryData<OfferSummary[]>(adminOffersKey, (list) =>
+        list?.map((o) => (o.id === id ? { ...o, paused: detail.paused, perPlayerLimit: detail.perPlayerLimit } : o)),
+      );
       void client.invalidateQueries({ queryKey: adminOffersKey, exact: true });
       void client.invalidateQueries({ queryKey: stockKey(id) });
     },

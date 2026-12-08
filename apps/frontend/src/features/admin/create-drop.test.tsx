@@ -1,5 +1,5 @@
 import type { Game, OfferDetail } from '@dropvault/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, PLAYER, renderApp, stubApi } from '../../app/test-app';
@@ -103,6 +103,19 @@ describe('back office: create drop', { timeout: 20_000 }, () => {
       opensAt: '2026-12-10T14:30:00.000Z',
       endsAt: '2026-12-12T23:00:00.000Z',
     });
+  });
+
+  it('a double click creates one drop', async () => {
+    stub();
+    const user = userEvent.setup();
+    const { router } = renderApp('/admin/drops/new');
+    await fillValid(user);
+    // Two clicks in one task: the second lands before React re-renders with isPending.
+    const submit = screen.getByRole('button', { name: 'Create drop' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/drops/o1'));
+    expect(posts()).toHaveLength(1);
   });
 
   it('a player sees Forbidden on the back office', async () => {

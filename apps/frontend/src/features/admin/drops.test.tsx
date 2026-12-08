@@ -1,5 +1,5 @@
 import type { OfferDetail, OfferSummary, StockView } from '@dropvault/contracts';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, renderApp, stubApi } from '../../app/test-app';
@@ -55,6 +55,13 @@ function stubDrop(o: { detail?: OfferDetail; stock?: StockView; extra?: Record<s
   });
 }
 
+/** Wraps the stubbed fetch: `override(url, init)` may answer instead (return undefined to fall through). */
+function overrideFetch(override: (url: string, init?: RequestInit) => Promise<Response> | undefined) {
+  const base = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((url, init) => override(url as string, init) ?? base(url as string, init));
+}
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -74,6 +81,20 @@ describe('back office: drops list', () => {
     expect(screen.getByText('10 / 50')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pause Gem pack' }));
     await waitFor(() => expect(sent('POST', `/admin/offers/${A}/pause`)).toHaveLength(1));
+  });
+
+  it('a row shows the pause at once, even if the list re-read fails', async () => {
+    stubApi({
+      'GET /me': ok(ADMIN),
+      'GET /admin/offers': ok([summary()]),
+      [`POST /admin/offers/${A}/pause`]: ok(detail({ paused: true })),
+    });
+    let listReads = 0;
+    overrideFetch((url) => (url === '/api/admin/offers' && ++listReads > 1 ? Promise.resolve(json(500, { error: { code: 'INTERNAL', message: 'down' } })) : undefined));
+    const user = userEvent.setup();
+    renderApp('/admin/drops');
+    await user.click(await screen.findByRole('button', { name: 'Pause Gem pack' }));
+    expect(await screen.findByRole('button', { name: 'Resume Gem pack' })).toBeInTheDocument();
   });
 });
 
@@ -106,6 +127,28 @@ describe('back office: drop stock page', () => {
     expect(await screen.findByRole('button', { name: 'Resume sales' })).toBeInTheDocument();
     expect(screen.getByText('Paused')).toBeInTheDocument();
     expect(sent('POST', `/admin/offers/${A}/pause`)).toHaveLength(1);
+  });
+
+  it('a poll sent before the pause cannot undo it on screen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubDrop({ extra: { [`POST /admin/offers/${A}/pause`]: ok(detail({ paused: true })) } });
+    let release: (r: Response) => void = () => {};
+    let offerReads = 0;
+    overrideFetch((url) =>
+      url === `/api/offers/${A}` && ++offerReads === 2 ? new Promise<Response>((r) => (release = r)) : undefined,
+    );
+    renderApp(`/admin/drops/${A}`);
+    const pause = await screen.findByRole('button', { name: 'Pause sales' });
+    // The 5 s offer poll starts and hangs; the pause is sent and answered meanwhile.
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    expect(offerReads).toBe(2);
+    fireEvent.click(pause);
+    expect(await screen.findByRole('button', { name: 'Resume sales' })).toBeInTheDocument();
+    // The stale poll (read before the pause) lands now.
+    await act(async () => release(json(200, detail({ paused: false }))));
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(offerReads).toBe(2);
+    expect(screen.getByRole('button', { name: 'Resume sales' })).toBeInTheDocument();
   });
 
   it('refuses an out-of-range TTL or limit', async () => {
