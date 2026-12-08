@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateOfferRequest, OfferDetail, OfferSummary, StockView, UpdateOfferRequest } from '@dropvault/contracts';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminOrderDetail, AdminOrderPage, CreateOfferRequest, OfferDetail, OfferSummary, StockView, UpdateOfferRequest } from '@dropvault/contracts';
 import { api } from '../../api/client';
 import { toast } from '../../ui';
 import { offerKey } from '../drop/useDrop';
+import { orderFiltersToSearch, type AdminOrderFilters } from './order-params';
 
 export const adminOffersKey = ['admin', 'offers'] as const;
 export const stockKey = (id: string) => ['admin', 'offers', id, 'stock'] as const;
@@ -61,4 +62,21 @@ export function usePauseOffer(id: string) {
 
 export function useResumeOffer(id: string) {
   return useOfferChange(id, () => api<OfferDetail>(`/admin/offers/${id}/resume`, { method: 'POST' }));
+}
+
+export const adminOrdersKey = (f: AdminOrderFilters) => ['admin', 'orders', f] as const;
+export const adminOrderKey = (id: string) => ['admin', 'order', id] as const;
+
+export function useAdminOrders(f: AdminOrderFilters) {
+  const query = orderFiltersToSearch(f).toString();
+  return useQuery({
+    queryKey: adminOrdersKey(f),
+    queryFn: () => api<AdminOrderPage>(`/admin/orders${query ? `?${query}` : ''}`),
+    // Keep the previous page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAdminOrder(id: string) {
+  return useQuery({ queryKey: adminOrderKey(id), queryFn: () => api<AdminOrderDetail>(`/admin/orders/${id}`) });
 }

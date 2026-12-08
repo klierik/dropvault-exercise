@@ -1,6 +1,5 @@
 import type { RouteObject } from 'react-router';
 import { Layout } from './app/Layout';
-import { Placeholder } from './app/Placeholder';
 import { PurchasesPage } from './features/purchases/PurchasesPage';
 import { GiftClaimPage } from './features/gift/GiftClaimPage';
 import { CatalogPage } from './features/catalog/CatalogPage';
@@ -15,6 +14,8 @@ import { AdminIndex } from './features/admin/AdminIndex';
 import { CreateDropPage } from './features/admin/CreateDropPage';
 import { DropsListPage } from './features/admin/DropsListPage';
 import { DropStockPage } from './features/admin/DropStockPage';
+import { OrderDetailPage } from './features/admin/OrderDetailPage';
+import { OrdersPage } from './features/admin/OrdersPage';
 
 export const routes: RouteObject[] = [
   {
@@ -37,8 +38,8 @@ export const routes: RouteObject[] = [
               { path: 'admin/drops', element: <DropsListPage /> },
               { path: 'admin/drops/new', element: <CreateDropPage /> },
               { path: 'admin/drops/:id', element: <DropStockPage /> },
-              { path: 'admin/orders', element: <Placeholder title="Orders" /> },
-              { path: 'admin/orders/:id', element: <Placeholder title="Order" /> },
+              { path: 'admin/orders', element: <OrdersPage /> },
+              { path: 'admin/orders/:id', element: <OrderDetailPage /> },
               { path: 'admin/*', element: <NotFound /> },
             ],
           },
