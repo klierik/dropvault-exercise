@@ -1218,3 +1218,33 @@ update and push
 так, зроби обидва
 ```
 → Logged this session here and pushed `develop`.
+
+## Session 27 — 2026-12-08 · Pre-submission audit against the brief and the issues
+
+Runs alongside session 26 (a second Claude Code session on the same repo); entries keep their own capture times.
+
+### 27.1 · 20:11 UTC
+```text
+/team 3:executors "Перевір виконання поточного проекту відповідно до технічного завдання GitHub -> Issues"
+[redacted: personal path]
+```
+→ Claude split a read-only audit across three agents (backend vs brief §2.2–2.6, 3.1, 4 and issues #2–#11; frontend vs §2.1–2.7 and #13–#17, #20; runtime, proof tests and deliverables vs §6 and #1, #4, #12, #18, #19) and merged their reports: 0 FAIL in code, all four proof tests and 555 tests passing; the one blocker was the GitHub repo still being private. One agent's finding (an AI_LOG block differing from the capture) was checked by diff and found wrong.
+
+### 27.2 · 20:15 UTC
+```text
+переклади
+```
+→ Claude translated the frontend findings into Ukrainian.
+
+### 27.3 · 20:20 UTC
+```text
+1,5,6,8 виправляй
+2-4 дописуй
+```
+→ Backend refuses the dev-only secrets under `NODE_ENV=production` (bf61d37); the opening countdown shows to anonymous visitors and catalog cards refresh at zero (2bdb304); DECISIONS lists gift holds against another player's limit, checkout holding a connection across the provider call, and unbounded rejected webhooks as before-production work (ba8c8f6). Item 8 needed no change.
+
+### 27.4 · 20:31 UTC
+```text
+try again
+```
+→ The first commit attempts failed in pre-commit because session 26 ran its test suite on the same test database at the same time; Claude waited until no other test run was active and committed (one more retry for a load flake in the concurrency tests, which pass alone).
