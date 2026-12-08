@@ -6,8 +6,8 @@ import { Alert, Button, Card, Center, PasswordInput, Stack, Text, TextInput, Tit
 import { safeNext } from './safe-next';
 import { useLogin, useSession } from './useSession';
 
-/** Seeded demo players (README "Test logins"); a click only fills the form. */
-const DEMO_PLAYERS = [1, 2, 3, 4, 5].map((n) => `player${n}@dropvault.test`);
+/** Seeded demo accounts (README "Test logins"): admin, then players; a click only fills the form. */
+const DEMO_ACCOUNTS = ['admin@dropvault.test', ...[1, 2, 3, 4, 5].map((n) => `player${n}@dropvault.test`)];
 const DEMO_PASSWORD = 'dropvault';
 
 export function LoginPage() {
@@ -60,9 +60,9 @@ export function LoginPage() {
             </Button>
             <Stack gap={4}>
               <Text size="xs" c="dimmed">
-                Demo accounts (click to fill in; admin@dropvault.test uses the same password):
+                Demo accounts (click to fill in):
               </Text>
-              {DEMO_PLAYERS.map((demo) => (
+              {DEMO_ACCOUNTS.map((demo) => (
                 <Button key={demo} variant="subtle" size="compact-sm" justify="start" onClick={() => fillDemo(demo)}>
                   {demo}:{DEMO_PASSWORD}
                 </Button>

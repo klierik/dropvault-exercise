@@ -77,6 +77,8 @@ describe('session and role routes', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'player3@dropvault.test:dropvault' }));
     expect(screen.getByLabelText(/email/i)).toHaveValue('player3@dropvault.test');
     expect(screen.getByLabelText(/^password/i)).toHaveValue('dropvault');
+    await userEvent.click(screen.getByRole('button', { name: 'admin@dropvault.test:dropvault' }));
+    expect(screen.getByLabelText(/email/i)).toHaveValue('admin@dropvault.test');
     const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
     expect(posts).toHaveLength(0);
   });
