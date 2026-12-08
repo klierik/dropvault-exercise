@@ -84,6 +84,19 @@ export class InventoryRepository {
     return rows.map((r) => r.serial).sort((a, b) => a - b);
   }
 
+  /**
+   * Sweeper bookkeeping (design spec §6.3): units still reserved under these lapsed reservations go back to 'free'.
+   * Availability never needed this (a lapsed hold already counts as available); it keeps the rows tidy. The caller
+   * holds the reservations' row locks, so no webhook is selling these units meanwhile.
+   */
+  async releaseReservations(tx: Tx, reservationIds: string[]): Promise<number> {
+    if (reservationIds.length === 0) return 0;
+    const r = await tx.execute(sql`
+      update units set status = 'free', holder_id = null, reservation_id = null, reserved_until = null
+      where reservation_id = any(${`{${reservationIds.join(',')}}`}::uuid[]) and status = 'reserved'`);
+    return r.rowCount ?? 0;
+  }
+
   /** One free unit per serial 1..stockTotal, for a new offer (same transaction as the offer row). */
   async createUnits(tx: Tx, offerId: string, stockTotal: number): Promise<number> {
     const r = await tx.execute(

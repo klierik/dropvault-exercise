@@ -36,12 +36,15 @@ src/            main.ts, app.module.ts, health.controller.ts
                           admin-orders.repository.ts: read-only
   inventory/              state.sql.ts: availableUnitPredicate + dropStateSql, THE definition of available and drop state (catalog reads it);
                           reserve.sql.ts (holder lock + find-and-reserve, §6.2), inventory.repository.ts: the ONLY writer of units
-                          (lockHolder, reserveUnits, diagnose, stockCounts, createUnits)
+                          (lockHolder, reserveUnits, diagnose, sellHeld, releaseReservations, stockCounts, createUnits)
   reservations/           POST /reservations (any logged-in user; max 3 in flight per user, else 429), GET /reservations/:id (buyer only, else 404);
                           reservations.repository.ts inserts the 'held' row before units (immediate FK)
   payments/               POST /webhooks/payment (@Public, HMAC over rawBody; one tx per event, conditional-UPDATE state machine; refunds after commit, in the background, via RefundService.kick → flushPending);
                           POST /reservations/:id/checkout (buyer only; one tx under the reservation row lock, provider called inside it);
                           PAYMENT_PROVIDER token: HttpPaymentProvider (PAYMENT_MOCK_URL + X-Api-Key) in the app, FakePaymentProvider in tests
+  sweeper/                SweeperService.runOnce(): locks lapsed 'held' reservations FOR UPDATE SKIP LOCKED, frees their units, marks them and their
+                          awaiting_payment orders 'expired', then RefundService.flushPending(); bookkeeping only. Interval SWEEP_INTERVAL_MS,
+                          started in main.ts (never in bootTestApp; tests call runOnce)
   orders/                 GET /orders/:id (buyer any status, gift recipient confirmed only, else 404), GET /me/purchases;
                           GET /gifts/:token, POST /gifts/:token/claim (recipient only, else 404; unclaimed past expiry 410; single use by one conditional UPDATE, repeat 409);
                           orders.repository.ts: every read filters on the viewer in SQL (no read by order id alone)

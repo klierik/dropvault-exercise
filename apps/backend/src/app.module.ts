@@ -11,9 +11,10 @@ import { HealthController } from './health.controller.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
+import { SweeperModule } from './sweeper/sweeper.module.js';
 
 @Module({
-  imports: [ClockModule, DbModule, AuthModule, CatalogModule, ReservationsModule, PaymentsModule, OrdersModule, AdminModule],
+  imports: [ClockModule, DbModule, AuthModule, CatalogModule, ReservationsModule, PaymentsModule, OrdersModule, AdminModule, SweeperModule],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
 })

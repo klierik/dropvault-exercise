@@ -134,3 +134,13 @@ export interface AdminOrderDetail extends AdminOrderView {
   /** Every webhook for the order's payments, in the order received. */
   webhookEvents: WebhookEventView[];
 }
+
+/** What one sweeper run did (POST /__test/sweep). Bookkeeping only: availability never waits for it. */
+export interface SweepResult {
+  /** Lapsed 'held' reservations moved to 'expired'. */
+  expiredReservations: number;
+  /** Units of those reservations reset to 'free'. */
+  releasedUnits: number;
+  /** refund_pending payments refunded at the provider. */
+  refunded: number;
+}
