@@ -641,3 +641,9 @@ yes
 native
 ```
 → Executed inline with TDD: `feat(orders)` order detail and purchases (plus a `units(order_id)` index), `feat(orders)` gift read and one-time claim, `docs:` DECISIONS authorization-and-gifts section with RLS deferred, status in CLAUDE.md and issues. A fresh reviewer found no critical issues; two minors were re-graded and fixed test-first (gift routes now require a confirmed order, so DECISIONS matches the code; `orders(buyer_id)`/`orders(holder_id)` indexes).
+
+### 13.6 · 09:36 UTC
+```text
+fix minor issues
+```
+→ Closed the two deferred review minors: admin 404 tests on `GET/POST /gifts/:token…` and admin-only results on `/me/purchases` (checked by removing the recipient filter: the test fails), and a DECISIONS note that the logged claim link is a demo channel; production sends it by email or in-game message.
