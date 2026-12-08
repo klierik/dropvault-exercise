@@ -5,7 +5,7 @@ paths:
 
 # apps/backend
 
-Status: Task 11 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`), admin offers API (create, list, stock, limit/TTL edit, pause/resume), checkout + payment webhooks (late payment, refunds), orders, my purchases and one-time gift claims, admin order history, sweeper, test-only API (`CLOCK_MODE=controllable`). Not in compose yet.
+Status: Task 12 of 18 done — env, clock, schema, migrations, error body, `/health`, cookie-JWT auth with roles, idempotent demo seed, reserve (`POST /reservations`, `GET /reservations/:id`), public catalog (`GET /games`, `/offers`, `/offers/:id`, `/offers/:id/units`), admin offers API (create, list, stock, limit/TTL edit, pause/resume), checkout + payment webhooks (late payment, refunds), orders, my purchases and one-time gift claims, admin order history, sweeper, test-only API (`CLOCK_MODE=controllable`), runs in docker compose, proof tests against the running stack.
 
 How to write code here (layers, errors, validation, clock, tests): the `nestjs-backend-conventions` skill. This file holds the facts.
 
@@ -56,6 +56,8 @@ src/            main.ts, app.module.ts, health.controller.ts
 test/
   unit/                   no DB
   integration/            bootTestApp() on dropvault_test (created by helpers/global-setup.ts if missing)
+  proof/                  HTTP-only proof tests against the running stack (vitest.proof.config.ts, not in `pnpm test`):
+                          proof-client.ts (admin API, /__test, mock /deliver; prints `PROOF <n> <PASS|FAIL> stock_total=… …`), 1..4-*.proof.test.ts
   helpers/                app.ts bootTestApp({ extraControllers?, testApi? }) → { app, clock, db, provider: FakePaymentProvider (fake-provider.ts), close }, login.ts insertUser + loginAs,
                           webhook.ts postWebhook, paidReservation, confirmedPurchase (→ giftToken from the log line),
                           factories.ts createGame(db, name?), createOffer(db, now, overrides? incl. gameId/category/description) + createPlayer(t, email?, role?) (session signed, no HTTP login)
@@ -67,12 +69,17 @@ test/
 pnpm --filter backend dev                  backend on :3000, watch mode (migrates on start)
 pnpm --filter backend test                 backend tests (needs Postgres up; creates dropvault_test if missing)
 pnpm --filter backend test clock           tests whose path matches "clock"
+pnpm --filter backend test:proof           proof tests against the running stack (API_URL, MOCK_URL, MOCK_API_KEY; defaults fit compose)
 pnpm --filter backend db:generate <name>   generate a migration from db/schema.ts
 pnpm --filter backend seed                 build contracts + seed, migrate, then WIPE and reseed DATABASE_URL (~4 s, ~261k unit rows);
                                            refuses a non-local host unless SEED_ALLOW_REMOTE=true. Drop times use wall-clock
-                                           now: restart a CLOCK_MODE=controllable backend after reseeding (its offset is in memory)
+                                           now: restart a CLOCK_MODE=controllable backend after reseeding (its offset is in memory), or call POST /__test/seed
 docker compose up -d postgres              start Postgres (healthcheck: pg_isready)
 ```
+
+## Docker
+
+`apps/backend/Dockerfile` (context: repo root; two stages like the mock's; runtime image has prod deps and `dist` only, no Nest CLI). Compose service `backend`: `CLOCK_MODE=controllable`, `DATABASE_URL` → `postgres:5432`, `PAYMENT_MOCK_URL=http://payment-mock:4000`, `PUBLIC_API_URL=http://backend:3000` (the mock posts webhooks there), secrets shared with the mock, host port `${BACKEND_PORT:-3000}`, healthcheck `GET /health`, starts after postgres and payment-mock are healthy. Migrations run on boot. Seed inside: `docker compose exec backend node apps/backend/dist/seed/cli.js` (`pnpm seed` needs the dev toolchain).
 
 ## Env
 

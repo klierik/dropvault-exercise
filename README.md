@@ -1,0 +1,58 @@
+# DropVault
+
+A limited-drop store for in-game offers. A publisher launches a drop (say 5,000 gem packs, or 300 numbered skins) that opens at a set time. Players reserve units for a short window, and a purchase completes only when the (mock) payment provider confirms it by a signed webhook. The inventory core guarantees no oversell, a per-player limit from the drop's config, all-or-nothing reservations that expire, and exactly one outcome per payment however webhooks arrive.
+
+Design choices and trade-offs: [`DECISIONS.md`](DECISIONS.md).
+
+## Setup
+
+Needs Docker (with compose). From a clean clone:
+
+```bash
+docker compose up -d --build                                   # Postgres, payment mock, backend (migrates on start)
+docker compose exec backend node apps/backend/dist/seed/cli.js # demo data: wipes and reseeds the database
+```
+
+| Service | URL |
+|---|---|
+| Backend API | http://localhost:3000 (`GET /health`) |
+| Payment mock | http://localhost:4000 (pay page for `payUrl`) |
+| Postgres | localhost:5432, db/user/password `dropvault` |
+
+Host ports follow `BACKEND_PORT`, `PAYMENT_MOCK_PORT`, `POSTGRES_PORT`. Every variable in `docker-compose.yml` has a dev default; the secrets there (`dev-only-change-me`) are not secrets: replace them anywhere shared.
+
+## Test logins
+
+Password for every seeded account: `dropvault`.
+
+| Login | Role |
+|---|---|
+| `admin@dropvault.test` | admin (back office API) |
+| `player1@dropvault.test` … `player5@dropvault.test` | player |
+| `load-001@dropvault.test` … `load-600@dropvault.test` | player (load tests) |
+
+## Tests
+
+Local toolchain for these: Node 22.12+, pnpm (`corepack enable`), then `pnpm install`.
+
+```bash
+pnpm test                          # all unit + integration tests (needs Postgres: docker compose up -d postgres)
+pnpm --filter backend test:proof   # the four proof tests, against the running stack above
+```
+
+The proof tests talk HTTP only to `API_URL` (default `http://localhost:3000`) and `MOCK_URL` (default `http://localhost:4000`, key `MOCK_API_KEY`). Each creates its own drop and prints one line, e.g. `PROOF 1 PASS stock_total=50 available=0 reserved=0 sold=50 confirmed=50`:
+
+1. 500 players reserve-and-pay in parallel on 50 pooled units → exactly 50 confirmed, stock 0.
+2. (a) players race for serial #7 → one winner; (b) one player fires 20 parallel reserves at limit 2 → at most 2 held.
+3. The same `succeeded` webhook ×3, then a late `failed` → one confirmed order, stock sold once.
+4. A hold lapses on the controlled clock (no real waiting) → another player reserves the units; the late payment is refunded.
+
+### Test-only API (dev stack only)
+
+The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*` (clock advance, sweep, load-player sessions, reseed at the controlled time). Every route needs an admin session. A backend with the default `CLOCK_MODE=system` has none of these routes: never enable it in production.
+
+## What was cut
+
+- **Frontend:** not built yet (planned: catalog, drop page with serial picker, checkout, purchases, back office). The API is complete and covered by tests.
+- Optional brief features (live stock for players, stock meter, manual refund, waiting room): not built.
+- Row-level security in Postgres: considered and deferred (`DECISIONS.md`, authorization); ownership is filtered in SQL and proven by tests.
