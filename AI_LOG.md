@@ -679,3 +679,9 @@ Native, продовжуй
 fix minor issues
 ```
 → Closed the deferred review minors: `fix(sweeper)` works through lapsed holds in batches of 1,000 and runs one sweep at a time (so `/__test/sweep` never overlaps a background tick), both test-first; `docs(decisions)` notes that a clock advance past 12 h logs every session out and that proof tests should assert state. Declined the seed-vs-sweep change: Postgres table locks already serialize a reseed and a sweep.
+
+### 14.5 · 10:20 UTC
+```text
+push + update ticket
+```
+→ Pushed `develop` (pre-push: typecheck, lint, full suite) and commented the Task 11 commits and checks on issue #11; left it open for the user to close.
