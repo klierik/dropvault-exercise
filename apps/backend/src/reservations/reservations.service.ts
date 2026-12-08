@@ -9,7 +9,7 @@ import { InventoryRepository } from '../inventory/inventory.repository.js';
 import { ReservationsRepository } from './reservations.repository.js';
 
 /** Same message for "no such recipient" and "recipient at limit": a buyer must not probe accounts or purchases. */
-const GIFT_REFUSED = 'Gift cannot be sent to this recipient';
+const GIFT_REFUSED = 'Gift not possible: the recipient is unavailable or already holds the maximum for this drop';
 
 /**
  * Reserve requests one user may have in flight at once. Same-holder requests queue on one advisory lock, each

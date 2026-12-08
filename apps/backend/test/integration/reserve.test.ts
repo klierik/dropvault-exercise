@@ -134,6 +134,9 @@ describe('POST /reservations', () => {
     const atLimit = await reserve(buyer.cookie, { offerId: id, qty: 1, giftEmail: full.email });
     expect(atLimit.status).toBe(409);
     expect(atLimit.body.error.code).toBe('GIFT_NOT_ALLOWED');
+    expect(atLimit.body.error.message).toBe(
+      'Gift not possible: the recipient is unavailable or already holds the maximum for this drop',
+    );
     const unknown = await reserve(buyer.cookie, { offerId: id, qty: 1, giftEmail: 'nobody@dropvault.test' });
     expect(unknown.status).toBe(409);
     expect(unknown.body).toEqual(atLimit.body);

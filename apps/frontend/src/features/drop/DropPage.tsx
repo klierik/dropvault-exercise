@@ -223,7 +223,7 @@ function ReserveForm({ offer, myLimit }: { offer: OfferDetail; myLimit: MyLimitV
         {giftable && (
           <TextInput
             label="Gift to (email, optional)"
-            description="Counts toward the recipient's limit, not yours"
+            description="Only if the recipient has not reached this drop's limit; checked when you reserve. Counts toward their limit, not yours."
             type="email"
             value={giftEmail}
             onChange={(e) => setGiftEmail(e.currentTarget.value)}

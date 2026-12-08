@@ -104,10 +104,15 @@ describe('drop page', () => {
     expect(screen.getByRole('button', { name: 'Reserve' })).toBeDisabled();
   });
 
-  it('shows the gift field on a live drop', async () => {
+  it('shows the gift field on a live drop, saying the recipient\'s limit decides', async () => {
     stub({});
     renderApp(`/drops/${ID}`);
     expect(await screen.findByLabelText(/Gift to/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Only if the recipient has not reached this drop's limit; checked when you reserve. Counts toward their limit, not yours.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it('has no gift field on a paused drop', async () => {
