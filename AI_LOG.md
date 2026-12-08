@@ -975,3 +975,9 @@ approve
 native, go ahead
 ```
 → Claude executed the plan inline with tests first, ticking plan and issue #17 boxes: routes and create-drop form (4305562), drops list, live stock and kill switch (9ce4e40; a double-click test caught two POSTs and led to a synchronous guard), orders and webhook history (500789b), and the Mantine CSS trim (835b359: 43.2 → 21.4 kB gzip, checked by matching every `m_*` class in the JS against the CSS). An intermittent catalog test failure turned out to be a real race (its own debounced search echo overwrote later typing), fixed separately with a deterministic test (da0ada4). The browser extension was not connected, so the manual run went over HTTP (pause → player 409 `PAUSED`, order detail shows the webhook) and the visual page check was not done. A fresh reviewer found no critical issues; Claude fixed the list toggle going stale after a pause and a stale offer poll undoing a pause on screen, each with a failing test first (995626d), and deferred eleven minors.
+
+### 23.4 · 18:54 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the nine deferred review minors, each with a failing test first (Divider CSS checked in the build): upcoming stock page turns live on its own, stale stock marked when a re-read fails, malformed drop id is "not found", create-form messages in dollars and plain words, settings form keeps unsaved edits when another admin changes them, orders drop filter and past-the-end page, duplicate webhook rows keyed by position (bc75ea9).
