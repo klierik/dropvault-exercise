@@ -844,3 +844,9 @@ add UI fix:
 fix minor issues
 ```
 → Claude fixed the twelve deferred review minors with failing tests first (6f7d801): the range end covers its whole minute (the API's opensTo is inclusive), hints for price from above price to and for a page past the last result, an "Unknown game" pill when the game list fails, retry once on 5xx/network only, a busy retry and an "updating" loader, Back undoing filter picks, filter patches merged into the latest URL, and the missing page tests. Frontend suite 68/68.
+
+### 18.6 · 14:29 UTC
+```text
+push and close
+```
+→ Pushed `develop` (the pre-push hook ran typecheck, lint and the full suite), commented on issue #14 with the commits and checks, ticked it in #1 and closed it.
