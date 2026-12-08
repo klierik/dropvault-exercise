@@ -49,7 +49,7 @@ The proof tests talk HTTP only to `API_URL` (default `http://localhost:3000`) an
 
 ### Test-only API (dev stack only)
 
-The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*` (clock advance, sweep, load-player sessions, reseed at the controlled time). Every route needs an admin session. A backend with the default `CLOCK_MODE=system` has none of these routes: never enable it in production.
+The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*` (clock advance, sweep, load-player sessions, reseed at the controlled time). Every route needs an admin session. A backend with the default `CLOCK_MODE=system` has none of these routes, and one with `NODE_ENV=production` (the image's default; compose sets `development`) refuses to start with `CLOCK_MODE=controllable`.
 
 ## What was cut
 

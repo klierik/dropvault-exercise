@@ -79,7 +79,7 @@ docker compose up -d postgres              start Postgres (healthcheck: pg_isrea
 
 ## Docker
 
-`apps/backend/Dockerfile` (context: repo root; two stages like the mock's; runtime image has prod deps and `dist` only, no Nest CLI). Compose service `backend`: `CLOCK_MODE=controllable`, `DATABASE_URL` → `postgres:5432`, `PAYMENT_MOCK_URL=http://payment-mock:4000`, `PUBLIC_API_URL=http://backend:3000` (the mock posts webhooks there), secrets shared with the mock, host port `${BACKEND_PORT:-3000}`, healthcheck `GET /health`, starts after postgres and payment-mock are healthy. Migrations run on boot. Seed inside: `docker compose exec backend node apps/backend/dist/seed/cli.js` (`pnpm seed` needs the dev toolchain).
+`apps/backend/Dockerfile` (context: repo root; two stages like the mock's; runtime image has prod deps and `dist` only, no Nest CLI). The image sets `NODE_ENV=production`, under which `env.ts` refuses `CLOCK_MODE=controllable`; no `HEALTHCHECK` in the image (compose defines it). Compose service `backend`: `NODE_ENV=development`, `CLOCK_MODE=controllable`, `DATABASE_URL` → `postgres:5432`, `PAYMENT_MOCK_URL=http://payment-mock:4000`, `PUBLIC_API_URL=http://backend:3000` (the mock posts webhooks there), secrets shared with the mock, host port `${BACKEND_PORT:-3000}`, healthcheck `GET /health`, starts after postgres and payment-mock are healthy. Migrations run on boot. Seed inside: `docker compose exec backend node apps/backend/dist/seed/cli.js` (`pnpm seed` needs the dev toolchain).
 
 ## Env
 

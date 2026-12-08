@@ -29,5 +29,5 @@ COPY --from=build /repo/apps/payment-mock/dist apps/payment-mock/dist
 ENV NODE_ENV=production PORT=4000
 EXPOSE 4000
 USER node
-HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+# Health is checked by docker-compose.yml (GET /health), the one place it is defined.
 CMD ["node", "apps/payment-mock/dist/main.js"]

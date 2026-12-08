@@ -24,6 +24,13 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, CLOCK_MODE: 'foo' })).toThrow(/CLOCK_MODE/);
   });
 
+  it('refuses the controllable clock (and its /__test API) in production', () => {
+    expect(() => parseEnv({ ...base, NODE_ENV: 'production', CLOCK_MODE: 'controllable' })).toThrow(/CLOCK_MODE/);
+    expect(parseEnv({ ...base, NODE_ENV: 'production' }).CLOCK_MODE).toBe('system');
+    expect(parseEnv({ ...base, NODE_ENV: 'development', CLOCK_MODE: 'controllable' }).CLOCK_MODE).toBe('controllable');
+    expect(parseEnv({ ...base, CLOCK_MODE: 'controllable' }).CLOCK_MODE).toBe('controllable');
+  });
+
   it('rejects a non-numeric TTL, naming the variable', () => {
     expect(() => parseEnv({ ...base, RESERVATION_TTL_SECONDS: 'abc' })).toThrow(/RESERVATION_TTL_SECONDS/);
   });

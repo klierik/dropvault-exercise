@@ -27,9 +27,10 @@ RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter backend... &
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/apps/backend/dist apps/backend/dist
 
+# production by default: the backend then refuses CLOCK_MODE=controllable. The dev compose stack overrides it.
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 USER node
-HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+# Health is checked by docker-compose.yml (GET /health), the one place it is defined.
 # Migrations run on boot (main.ts). Seed: docker compose exec backend node apps/backend/dist/seed/cli.js
 CMD ["node", "apps/backend/dist/main.js"]
