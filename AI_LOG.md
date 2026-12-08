@@ -901,3 +901,9 @@ native, go ahead
 fix minor issues
 ```
 → Claude fixed the six deferred review minors, each with a failing test first: a malformed drop id now reads "Drop not found"; a held reservation is re-read every 15 s so a moved server clock shows; "View order status" appears whenever an order exists; the quantity input is shown re-clamped and stale serial picks are forgotten; my-limit refreshes while live; SerialPicker announces "Limit reached" (f6aae1b). One unrelated catalog debounce test failed once under full-suite load and passed on five reruns.
+
+### 20.6 · 15:01 UTC
+```text
+push and close
+```
+→ Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #15 and closed it.
