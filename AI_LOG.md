@@ -941,3 +941,11 @@ create simple favicon for frontend/backend/payment-mock
 commit the favicons
 ```
 → Claude committed them (7b66a45).
+
+## Session 21 (continued) — 2026-12-08 · Task 16 review minors
+
+### 21.4 · 15:21 UTC
+```text
+fix minor issues
+```
+→ Claude fixed the four deferred review minors, each with a failing test first: a failed background refresh keeps the purchases list and the claimed gift's QR on screen (a 410/404 refresh still switches state); "Gift not found" offers "Log in as another account"; the receipt modal no longer goes blank while closing; the gift 404 test now runs with the real retry policy (shown to fail when 4xx retries are switched on) (153d0a1).
