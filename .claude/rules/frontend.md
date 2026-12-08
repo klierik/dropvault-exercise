@@ -5,7 +5,7 @@ paths:
 
 # apps/frontend
 
-Status: Task 15 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages, My purchases with the receipt modal. Gift claim and back-office pages are placeholders until Tasks 16–17.
+Status: Task 16 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages, My purchases with the receipt modal, gift claim page. The back-office page is a placeholder until Task 17.
 
 How to write code here (src/ui layer, API client, server clock, URL filters, tests): the `react-frontend-conventions` skill. This file holds the facts.
 
@@ -34,6 +34,7 @@ src/
   features/drop/          DropPage (`/drops/:id`, public; reserve needs a session: qty capped at min(available, my-limit remaining), a gift by the drop's limit (the server checks the recipient); opening countdown end refetches; a failed background refresh keeps data and input, numbered SerialPicker + "Any available", optional gift email), useDrop (offer/units/my-limit keys, all three refreshed every 5 s while live; malformed id → "Drop not found"; useReserve invalidates on stale-stock codes)
   features/checkout/      ReservationPage (`/reservations/:id`: Countdown to expiresAt on the server clock, Pay → POST checkout → browser.assign(payUrl); lapsed / RESERVATION_EXPIRED → disabled; converted / ALREADY_PAID → link to the order; any orderId → "View order status"; re-read every 15 s while held so a moved server clock shows), OrderReturnPage (`/orders/:id/return`: polls GET /orders/:id every 1.5 s while awaiting_payment, read-only), useCheckout
   features/purchases/     PurchasesPage (`/purchases`: DataTable of GET /me/purchases; "Gift to <email>" for sent gifts, "Gift from <name>" + claimed state for received; Receipt button only when the row has `receiptId`), ReceiptModal (QrCode of `receiptId`, id as text), usePurchases (`purchasesKey`), unitsLabel
+  features/gift/          GiftClaimPage (`/gift/:token`, protected so logged-out → /login?next=…: unclaimed → Claim; claimed → QR ("Gift claimed" / "Already claimed on …"); 410 → expired, units still in My purchases; 404 → "Gift not found", no retry; claim 409 → re-read), useGift / useClaimGift (`giftKey`; success invalidates purchasesKey)
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```

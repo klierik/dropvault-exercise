@@ -54,6 +54,6 @@ The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*
 
 ## What was cut
 
-- **Frontend pages:** the foundation (login, role-aware shell, themed UI layer, server-clock countdowns) the catalog (combinable filters kept in the URL, date-time range picker) and the buy path (drop page with a keyboard serial picker, reservation countdown, pay on the mock, a return page that waits for the webhook) and My purchases (receipt QR) are built. Gift claim and back office show placeholders for now. The API is complete and covered by tests.
+- **Frontend pages:** the foundation (login, role-aware shell, themed UI layer, server-clock countdowns) the catalog (combinable filters kept in the URL, date-time range picker) and the buy path (drop page with a keyboard serial picker, reservation countdown, pay on the mock, a return page that waits for the webhook) My purchases (receipt QR) and gift claim are built. The back office shows a placeholder for now. Gift links are not emailed: the backend logs them (`docker compose logs backend | grep GIFT_CLAIM_LINK`). The API is complete and covered by tests.
 - Optional brief features (live stock for players, stock meter, manual refund, waiting room): not built.
 - Row-level security in Postgres: considered and deferred (`DECISIONS.md`, authorization); ownership is filtered in SQL and proven by tests.

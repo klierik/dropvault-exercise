@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { Layout } from './app/Layout';
 import { Placeholder } from './app/Placeholder';
 import { PurchasesPage } from './features/purchases/PurchasesPage';
+import { GiftClaimPage } from './features/gift/GiftClaimPage';
 import { CatalogPage } from './features/catalog/CatalogPage';
 import { DropPage } from './features/drop/DropPage';
 import { OrderReturnPage } from './features/checkout/OrderReturnPage';
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
           { path: 'reservations/:id', element: <ReservationPage /> },
           { path: 'orders/:id/return', element: <OrderReturnPage /> },
           { path: 'purchases', element: <PurchasesPage /> },
+          { path: 'gift/:token', element: <GiftClaimPage /> },
           {
             element: <RoleRoute role="admin" />,
             children: [{ path: 'admin/*', element: <Placeholder title="Back office" /> }],

@@ -1,0 +1,94 @@
+import type { GiftView } from '@dropvault/contracts';
+import type { ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Center,
+  EmptyState,
+  ErrorState,
+  formatDateTime,
+  QrCode,
+  Skeleton,
+  Stack,
+  Text,
+  Title,
+} from '../../ui';
+import { unitsLabel } from '../purchases/usePurchases';
+import { useClaimGift, useGift } from './useGift';
+
+const purchasesLink = (
+  <Anchor component={Link} to="/purchases">
+    Open My purchases
+  </Anchor>
+);
+
+function Expired() {
+  return <EmptyState title="This gift link has expired" hint="The units are still yours: see My purchases." action={purchasesLink} />;
+}
+
+function GiftSummary({ gift, children }: { gift: GiftView; children: ReactNode }) {
+  return (
+    <Card withBorder padding="lg" maw={480}>
+      <Stack gap="sm">
+        <Text c="dimmed">A gift from {gift.fromDisplayName}</Text>
+        <Title order={3}>{gift.offerTitle}</Title>
+        <Text>{unitsLabel(gift.qty, gift.serials)}</Text>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+/**
+ * `/gift/:token` (login required: a claim is bound to the recipient's account). Claiming moves no units,
+ * they are already the recipient's; it only marks the gift received.
+ */
+export function GiftClaimPage() {
+  const { token = '' } = useParams();
+  const gift = useGift(token);
+  const claim = useClaimGift(token);
+
+  if (gift.isPending) return <Skeleton lines={3} height={24} />;
+  if (gift.error) {
+    if (gift.error instanceof ApiError && gift.error.status === 404) {
+      return <EmptyState title="Gift not found" hint="Check the link, or log in as the account the gift was sent to." />;
+    }
+    if (gift.error instanceof ApiError && gift.error.code === 'GIFT_EXPIRED') return <Expired />;
+    return <ErrorState error={gift.error} onRetry={() => void gift.refetch()} retrying={gift.isFetching} />;
+  }
+  if (claim.error instanceof ApiError && claim.error.code === 'GIFT_EXPIRED') return <Expired />;
+
+  const g = gift.data;
+  if (g.claimedAt) {
+    return (
+      <GiftSummary gift={g}>
+        <Title order={4}>{claim.isSuccess ? 'Gift claimed' : `Already claimed on ${formatDateTime(g.claimedAt)}`}</Title>
+        <Center>
+          <QrCode value={g.receiptId} />
+        </Center>
+        <Text size="sm" c="dimmed">
+          Receipt ID <Text span ff="monospace">{g.receiptId}</Text>
+        </Text>
+        {purchasesLink}
+      </GiftSummary>
+    );
+  }
+  const otherError = claim.error && !(claim.error instanceof ApiError && claim.error.code === 'GIFT_ALREADY_CLAIMED');
+  return (
+    <GiftSummary gift={g}>
+      <Text c="dimmed">Claim by {formatDateTime(g.expiresAt)}</Text>
+      {otherError && (
+        <Alert color="red" title="Could not claim the gift">
+          {claim.error.message}
+        </Alert>
+      )}
+      <Button onClick={() => claim.mutate()} loading={claim.isPending}>
+        Claim gift
+      </Button>
+    </GiftSummary>
+  );
+}
