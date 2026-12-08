@@ -162,6 +162,15 @@ describe('orders and my purchases', () => {
       expect((await getOrder(recipient.cookie, orderId)).status).toBe(404);
     });
 
+    it("admin → only the admin's own purchases, never players'", async () => {
+      await confirmedPurchase(t, { qty: 1 });
+      const admin = await createPlayer(t, `admin-${randomUUID()}@dropvault.test`, 'admin');
+      expect(await purchases(admin.cookie)).toEqual([]);
+
+      const own = await confirmedPurchase(t, { buyer: admin, qty: 1 });
+      expect((await purchases(admin.cookie)).map((p) => p.orderId)).toEqual([own.orderId]);
+    });
+
     it('receipt ids of 100 confirmed orders are unique 22-char base64url', async () => {
       const ids: string[] = [];
       for (let batch = 0; batch < 10; batch++) {

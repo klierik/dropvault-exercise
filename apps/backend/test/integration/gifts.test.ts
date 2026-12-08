@@ -72,6 +72,18 @@ describe('gifts', () => {
       }
     });
 
+    it('admin → 404 on GET and claim (no admin bypass on player routes), gift stays unclaimed', async () => {
+      const { orderId, token } = await gift();
+      const admin = await createPlayer(t, undefined, 'admin');
+
+      for (const res of [await view(admin.cookie, token), await claim(admin.cookie, token)]) {
+        expect(res.status).toBe(404);
+        expect(res.body.error.code).toBe('NOT_FOUND');
+      }
+      const { rows } = await t.db.execute<{ used_at: Date | null }>(sql`select used_at from gift_claims where order_id = ${orderId}`);
+      expect(rows[0]!.used_at).toBeNull();
+    });
+
     it('not logged in → 401', async () => {
       const { token } = await gift();
       expect((await http().get(`/gifts/${token}`)).status).toBe(401);
