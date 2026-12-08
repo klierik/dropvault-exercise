@@ -1119,3 +1119,44 @@ update and push,
 update ticket status
 ```
 → Claude translated its last reply, curated this log, pushed `develop` and updated issues #20 and #1.
+
+### 24.10 · 19:47 UTC
+```text
+http://localhost:5173/drops/0f98b09d-ab20-473f-a1c8-67bf548e515b
+Коли користувач використав квоту "You hold or own 4 of 4."
+ввів в поле "Gift to (email, optional)" значення
+кнопка "Reserve selected" стає активною — це резервація та покупка подарунка для іншого користувача.
+
+Резервація та покупка можлива лише якщо отримувач подарунку не використав свою квоту
+```
+→ Claude checked the server: a gift already counts toward the recipient's limit and is refused (409 `GIFT_NOT_ALLOWED`) when the recipient is at limit, shown live on that drop. Reserve stays enabled because the page must not learn another player's quota (that would let anyone probe accounts and purchases); Claude proposed a clearer field hint and refusal text.
+
+### 24.11 · 19:49 UTC
+```text
+кнопка резервації неактивна:
+[Image #8]
+```
+→ Claude explained the disabled button: "Reserve selected" needs a picked serial; "Any available" was already enabled.
+
+### 24.12 · 19:49 UTC
+```text
+
+
+<pasted_content id="44a2">
+  Що можна покращити, не розкриваючи чужих даних:
+  1. Під полем «Gift to» написати чітко: «Можливо лише якщо отримувач ще не використав ліміт; перевіряється при
+     резервуванні».
+  2. Зробити зрозумілішим текст відмови, наприклад: «Подарунок неможливий: отримувач недоступний або вже має максимум одиниць
+     цього дропу».
+</pasted_content id="44a2">
+
+
+роби
+```
+→ Claude added the hint under "Gift to" and a clearer refusal message (still one message for an unknown email and a recipient at limit), test first on both sides (3809cfb).
+
+### 24.13 · 19:55 UTC
+```text
+update and push, update ticket status
+```
+→ Claude curated this log, commented on issue #20 and asked before pushing because a parallel Task 18 session's commit (50a8812) sat in the same local branch.
