@@ -711,3 +711,9 @@ go ahead native
 fix minor issues
 ```
 → Closed the four deferred review minors: `fix(backend)` refuses `CLOCK_MODE=controllable` under `NODE_ENV=production` (the image's default; compose sets `development`) and leaves health checks to compose only; `fix(proof)` cuts timeout dumps to 400 characters with a `PUBLIC_API_URL` hint and names an unreachable mock. Env guard test-first; stack rebuilt, proofs 5/5, full suite 354/354.
+
+### 15.5 · 10:54 UTC
+```text
+push + update ticket
+```
+→ Pushed `develop` (pre-push: typecheck, lint, full suite) and commented the Task 12 commits and checks on issue #12; left it open for the user to close.
