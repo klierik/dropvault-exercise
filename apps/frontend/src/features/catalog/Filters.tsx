@@ -13,7 +13,7 @@ import {
 import type { CatalogFilters, CatalogSort } from './query-params';
 import { useGames } from './useOffers';
 
-const CATEGORY_LABELS: Record<Category, string> = {
+export const CATEGORY_LABELS: Record<Category, string> = {
   currency_pack: 'Currency pack',
   skin: 'Skin',
   bundle: 'Bundle',

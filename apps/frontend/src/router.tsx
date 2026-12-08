@@ -11,6 +11,8 @@ import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RoleRoute } from './features/auth/RoleRoute';
 import { NotFound } from './pages/NotFound';
+import { AdminIndex } from './features/admin/AdminIndex';
+import { CreateDropPage } from './features/admin/CreateDropPage';
 
 export const routes: RouteObject[] = [
   {
@@ -28,7 +30,15 @@ export const routes: RouteObject[] = [
           { path: 'gift/:token', element: <GiftClaimPage /> },
           {
             element: <RoleRoute role="admin" />,
-            children: [{ path: 'admin/*', element: <Placeholder title="Back office" /> }],
+            children: [
+              { path: 'admin', element: <AdminIndex /> },
+              { path: 'admin/drops', element: <Placeholder title="Drops" /> },
+              { path: 'admin/drops/new', element: <CreateDropPage /> },
+              { path: 'admin/drops/:id', element: <Placeholder title="Drop" /> },
+              { path: 'admin/orders', element: <Placeholder title="Orders" /> },
+              { path: 'admin/orders/:id', element: <Placeholder title="Order" /> },
+              { path: 'admin/*', element: <NotFound /> },
+            ],
           },
         ],
       },
