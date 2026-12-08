@@ -1,9 +1,11 @@
 import type { OrderView } from '@dropvault/contracts';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { serverClock, useServerNow } from '../../api/server-clock';
 import { Anchor, Card, EmptyState, ErrorState, Group, Loader, Skeleton, Stack, Text, Title } from '../../ui';
+import { myReservationsKey } from '../reservations/useMyReservations';
 import { useOrder } from './useCheckout';
 
 /** After this long without a verdict, say that the provider is slow (the page keeps polling). */
@@ -16,6 +18,12 @@ const SLOW_AFTER_MS = 60_000;
 export function OrderReturnPage() {
   const { id = '' } = useParams();
   const order = useOrder(id);
+  const client = useQueryClient();
+  const status = order.data?.status;
+  // Once the webhook decided, the hold is converted or gone: the nav's reservation count must not offer it.
+  useEffect(() => {
+    if (status && status !== 'awaiting_payment') void client.invalidateQueries({ queryKey: myReservationsKey });
+  }, [status, client]);
 
   if (order.isPending) return <Skeleton lines={3} height={24} />;
   // A failed poll keeps the last answer on screen; polling goes on.

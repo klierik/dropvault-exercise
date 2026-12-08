@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CheckoutResponse, OrderView, ReservationView } from '@dropvault/contracts';
 import { api } from '../../api/client';
+import { myReservationsKey } from '../reservations/useMyReservations';
 
 export const reservationKey = (id: string) => ['reservation', id] as const;
 export const orderKey = (id: string) => ['order', id] as const;
@@ -31,6 +32,7 @@ export function useCheckout(reservationId: string) {
     mutationFn: () => api<CheckoutResponse>(`/reservations/${reservationId}/checkout`, { method: 'POST' }),
     // Whatever the answer (paid, expired), the reservation's status may have moved.
     onError: () => void client.invalidateQueries({ queryKey: reservationKey(reservationId) }),
+    onSettled: () => void client.invalidateQueries({ queryKey: myReservationsKey }),
   });
 }
 

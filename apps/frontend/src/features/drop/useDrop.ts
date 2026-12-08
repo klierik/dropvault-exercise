@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ErrorCode, MyLimitView, OfferDetail, ReserveRequest, ReserveResponse, UnitCell } from '@dropvault/contracts';
 import { api, ApiError } from '../../api/client';
+import { myReservationsKey } from '../reservations/useMyReservations';
 
 export const offerKey = (id: string) => ['offer', id] as const;
 export const unitsKey = (id: string) => ['offer', id, 'units'] as const;
@@ -46,6 +47,7 @@ export function useReserve(offerId: string) {
   return useMutation({
     mutationFn: (body: ReserveRequest) => api<ReserveResponse>('/reservations', { method: 'POST', body: JSON.stringify(body) }),
     onSettled: (_data, error) => {
+      if (error === null) void client.invalidateQueries({ queryKey: myReservationsKey });
       if (error === null || (error instanceof ApiError && STALE_CODES.has(error.code))) {
         // Prefix match: offer, its units and the caller's limit.
         void client.invalidateQueries({ queryKey: offerKey(offerId) });

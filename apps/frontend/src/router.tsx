@@ -6,6 +6,7 @@ import { CatalogPage } from './features/catalog/CatalogPage';
 import { DropPage } from './features/drop/DropPage';
 import { OrderReturnPage } from './features/checkout/OrderReturnPage';
 import { ReservationPage } from './features/checkout/ReservationPage';
+import { MyReservationsPage } from './features/reservations/MyReservationsPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RoleRoute } from './features/auth/RoleRoute';
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
       {
         element: <ProtectedRoute />,
         children: [
+          { path: 'reservations', element: <MyReservationsPage /> },
           { path: 'reservations/:id', element: <ReservationPage /> },
           { path: 'orders/:id/return', element: <OrderReturnPage /> },
           { path: 'purchases', element: <PurchasesPage /> },
