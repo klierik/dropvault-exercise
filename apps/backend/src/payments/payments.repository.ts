@@ -89,4 +89,20 @@ export class PaymentsRepository {
       insert into payments (order_id, provider_payment_id, amount_cents, status, pay_url, created_at)
       values (${p.orderId}, ${p.providerPaymentId}, ${p.amountCents}::int, ${status}, ${p.payUrl}, ${p.now})`);
   }
+
+  /**
+   * The oldest `refund_pending` payment, row-locked until commit; SKIP LOCKED leaves one that another flush is
+   * refunding, so two flushes never refund one payment twice.
+   */
+  async takeRefundPending(tx: Tx): Promise<{ id: string; providerPaymentId: string } | null> {
+    const { rows } = await tx.execute<{ id: string; provider_payment_id: string }>(sql`
+      select id, provider_payment_id from payments where status = 'refund_pending'
+      order by created_at limit 1 for update skip locked`);
+    return rows[0] ? { id: rows[0].id, providerPaymentId: rows[0].provider_payment_id } : null;
+  }
+
+  /** refund_pending → refunded. */
+  async markRefunded(tx: Tx, paymentId: string): Promise<void> {
+    await tx.execute(sql`update payments set status = 'refunded' where id = ${paymentId} and status = 'refund_pending'`);
+  }
 }

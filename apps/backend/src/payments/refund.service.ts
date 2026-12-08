@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
 import { DB, type Db, withTx } from '../db/db.module.js';
 import { PAYMENT_PROVIDER, type PaymentProviderClient } from './payment-provider.client.js';
+import { PaymentsRepository } from './payments.repository.js';
 
 /** Thrown to roll back one refund's transaction when the provider call failed. */
 class ProviderRefundFailed extends Error {}
@@ -13,6 +13,7 @@ export class RefundService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProviderClient,
+    private readonly payments: PaymentsRepository,
   ) {}
 
   /**
@@ -26,18 +27,15 @@ export class RefundService {
     for (;;) {
       try {
         const done = await withTx(this.db, async (tx) => {
-          const { rows } = await tx.execute<{ id: string; provider_payment_id: string }>(sql`
-            select id, provider_payment_id from payments where status = 'refund_pending'
-            order by created_at limit 1 for update skip locked`);
-          const p = rows[0];
+          const p = await this.payments.takeRefundPending(tx);
           if (!p) return false;
           try {
-            await this.provider.refund(p.provider_payment_id);
+            await this.provider.refund(p.providerPaymentId);
           } catch (e) {
-            this.logger.warn(`refund of ${p.provider_payment_id} failed, left refund_pending: ${(e as Error).message}`);
+            this.logger.warn(`refund of ${p.providerPaymentId} failed, left refund_pending: ${(e as Error).message}`);
             throw new ProviderRefundFailed();
           }
-          await tx.execute(sql`update payments set status = 'refunded' where id = ${p.id} and status = 'refund_pending'`);
+          await this.payments.markRefunded(tx, p.id);
           return true;
         });
         if (!done) return refunded;
