@@ -42,14 +42,24 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
   const [price, setPrice] = useState<PriceRangeValue>([value.priceMin, value.priceMax]);
   // Back/forward or "Clear filters" changes the URL under the inputs: take the new value.
   const [seen, setSeen] = useState(value);
+  // The q our last debounced push sent, until the URL brings it back (then cleared: one echo per push).
+  const [pushedQ, setPushedQ] = useState<string | null | undefined>(undefined);
   if (seen !== value) {
     setSeen(value);
-    // Our own debounced push sends the trimmed text: don't overwrite "dragon " (mid-typing) with "dragon".
-    if (value.q !== seen.q && (value.q ?? '') !== search.trim()) setSearch(value.q ?? '');
+    // Our own debounced push comes back through the URL, possibly after more typing ("dragon" lands while the
+    // input holds "dragon s"): only a q we did not send (Back, Clear filters) replaces the text.
+    if (value.q !== seen.q) {
+      if (value.q === pushedQ) setPushedQ(undefined);
+      else if ((value.q ?? '') !== search.trim()) setSearch(value.q ?? '');
+    }
     if (value.priceMin !== seen.priceMin || value.priceMax !== seen.priceMax) setPrice([value.priceMin, value.priceMax]);
   }
 
-  const pushSearch = useDebouncedCallback((q: string) => onChange({ q: q.trim() || null }, { replace: true }), TYPING_DELAY_MS);
+  const pushSearch = useDebouncedCallback((q: string) => {
+    const next = q.trim() || null;
+    if (next !== value.q) setPushedQ(next); // unchanged q: the URL will not echo it
+    onChange({ q: next }, { replace: true });
+  }, TYPING_DELAY_MS);
   const pushPrice = useDebouncedCallback(
     ([priceMin, priceMax]: PriceRangeValue) => onChange({ priceMin, priceMax }, { replace: true }),
     TYPING_DELAY_MS,
