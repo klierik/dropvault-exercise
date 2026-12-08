@@ -26,14 +26,14 @@ export class SweeperService implements BeforeApplicationShutdown {
 
   /**
    * One transaction, in the lock order checkout and webhooks use (reservation, then order, then units): lock the
-   * lapsed holds, free their units, expire them and their unpaid orders. Refunds run after commit, never inside it.
+   * lapsed holds, expire them and their unpaid orders, then free their units. Refunds run after commit, never inside it.
    */
   async runOnce(): Promise<SweepResult> {
     const now = this.clock.now();
     const { expiredReservations, releasedUnits } = await withTx(this.db, async (tx) => {
       const ids = await this.sweeps.lockLapsed(tx, now);
-      const released = await this.inventory.releaseReservations(tx, ids);
-      return { expiredReservations: await this.sweeps.expire(tx, ids), releasedUnits: released };
+      const expiredReservations = await this.sweeps.expire(tx, ids);
+      return { expiredReservations, releasedUnits: await this.inventory.releaseReservations(tx, ids) };
     });
     const refunded = await this.refunds.flushPending();
     return { expiredReservations, releasedUnits, refunded };

@@ -115,7 +115,8 @@ describe('sweeper', () => {
     const res = await postWebhook(t, payment);
 
     expect(res.status).toBe(200);
-    expect(['applied', 'late_fulfilled']).toContain(res.body.outcome);
+    // The sweep untagged its units, so even the same serials count as re-reserved.
+    expect(res.body.outcome).toBe('late_fulfilled');
     expect(await status('orders', orderId)).toBe('confirmed');
     expect((await units(offerId)).filter((u) => u.status === 'sold')).toHaveLength(2);
   });
