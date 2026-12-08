@@ -705,3 +705,9 @@ approve
 go ahead native
 ```
 → Executed inline: `build(backend)` Dockerfile and compose service (`CLOCK_MODE=controllable`), `test(backend)` four HTTP-only proof tests (5 PROOF lines, all PASS, rerun-safe; a wrong mock key prints FAIL with real stock numbers), `docs:` README (two-command setup), `verify-dropvault` skill, CLAUDE.md and rules; ticked issue #12 steps.
+
+### 15.4 · 10:50 UTC
+```text
+fix minor issues
+```
+→ Closed the four deferred review minors: `fix(backend)` refuses `CLOCK_MODE=controllable` under `NODE_ENV=production` (the image's default; compose sets `development`) and leaves health checks to compose only; `fix(proof)` cuts timeout dumps to 400 characters with a `PUBLIC_API_URL` hint and names an unreachable mock. Env guard test-first; stack rebuilt, proofs 5/5, full suite 354/354.
