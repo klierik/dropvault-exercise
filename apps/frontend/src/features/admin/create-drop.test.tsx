@@ -50,7 +50,8 @@ async function fillValid(user: User) {
   await pickDateTime(user, 'Ends', '12 December 2026', '18', '00');
 }
 
-describe('back office: create drop', () => {
+// Each case types into ~10 fields and two date pickers: ~1.5 s alone, several times that under a full parallel run.
+describe('back office: create drop', { timeout: 20_000 }, () => {
   beforeEach(() => {
     // Only Date is faked: the calendars open on December 2026; timers stay real for user-event.
     vi.useFakeTimers({ toFake: ['Date'] });
