@@ -80,6 +80,15 @@ export interface OfferPage {
   pageSize: number;
 }
 
+/** `GET /offers/:id/my-limit`: the caller's own units on the offer. Display only: the reserve statement enforces the limit. */
+export interface MyLimitView {
+  limit: number;
+  /** Sold to the caller, or held for the caller by a hold that has not lapsed (gifts count for the recipient). */
+  used: number;
+  /** max(0, limit - used): lowering the limit below `used` gives 0, never negative. */
+  remaining: number;
+}
+
 /** A serial-picker cell; `reserved_by_me` only for the viewer who made the reservation (a gift's buyer, not its recipient). */
 export interface UnitCell {
   serial: number;

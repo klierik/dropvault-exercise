@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { asc, type SQL, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../db/db.module.js';
 import { games } from '../db/schema.js';
-import { availableUnitPredicate, dropStateSql } from '../inventory/state.sql.js';
+import { availableUnitPredicate, countsTowardLimitPredicate, dropStateSql } from '../inventory/state.sql.js';
 
 // A type alias, not an interface: db.execute needs an index-compatible row type.
 type OfferRow = {
@@ -140,6 +140,14 @@ export class CatalogRepository {
       from units u left join reservations r on r.id = u.reservation_id
       where u.offer_id = ${offerId} order by u.serial`);
     return rows;
+  }
+
+  /** Units of the offer that count toward `holderId`'s limit at $now (same predicate as the reserve statement). */
+  async ownedCount(db: Db, offerId: string, holderId: string, now: Date): Promise<number> {
+    const { rows } = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from units
+      where offer_id = ${offerId} and holder_id = ${holderId} and ${countsTowardLimitPredicate(now)}`);
+    return rows[0]?.n ?? 0;
   }
 
   /** Plain column filters on `offers o`; the derived-state filter is applied separately (listOffers). */

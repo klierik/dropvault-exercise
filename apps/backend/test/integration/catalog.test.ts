@@ -4,6 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootTestApp, type TestApp } from '../helpers/app.js';
 import { createGame, createOffer, createPlayer, type OfferOverrides } from '../helpers/factories.js';
+import { confirmedPurchase } from '../helpers/webhook.js';
 
 const HOUR = 3_600_000;
 const TTL_MS = 420_000;
@@ -283,6 +284,69 @@ describe('catalog', () => {
       const missing = await units(randomUUID());
       expect(missing.status).toBe(404);
       expect(missing.body.error.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('GET /offers/:id/my-limit', () => {
+    const myLimit = (id: string, cookie?: string) => {
+      const r = http().get(`/offers/${id}/my-limit`);
+      return cookie ? r.set('cookie', cookie) : r;
+    };
+
+    it('is 0 used for a fresh player', async () => {
+      const { id } = await offer({ perPlayerLimit: 3 });
+      const p = await createPlayer(t);
+      const res = await myLimit(id, p.cookie);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ limit: 3, used: 0, remaining: 3 });
+    });
+
+    it('counts held and sold units, not lapsed holds', async () => {
+      const { id } = await offer({ perPlayerLimit: 3 });
+      const p = await createPlayer(t);
+      expect((await reserve(p.cookie, { offerId: id, qty: 2 })).status).toBe(201);
+      expect((await myLimit(id, p.cookie)).body).toEqual({ limit: 3, used: 2, remaining: 1 });
+
+      t.clock.advance(TTL_MS);
+      expect((await myLimit(id, p.cookie)).body).toEqual({ limit: 3, used: 0, remaining: 3 });
+    });
+
+    it('keeps counting sold units after the hold would have lapsed', async () => {
+      const { offerId, buyer } = await confirmedPurchase(t, { offer: { perPlayerLimit: 3 }, qty: 1 });
+      t.clock.advance(TTL_MS);
+      expect((await myLimit(offerId, buyer.cookie)).body).toEqual({ limit: 3, used: 1, remaining: 2 });
+    });
+
+    it('counts a gift against the recipient', async () => {
+      const { id } = await offer({ perPlayerLimit: 3 });
+      const buyer = await createPlayer(t);
+      const recipient = await createPlayer(t);
+      expect((await reserve(buyer.cookie, { offerId: id, qty: 1, giftEmail: recipient.email })).status).toBe(201);
+      expect((await myLimit(id, recipient.cookie)).body).toMatchObject({ used: 1 });
+      expect((await myLimit(id, buyer.cookie)).body).toMatchObject({ used: 0 });
+    });
+
+    it('clamps remaining at 0 when the limit was lowered', async () => {
+      const { id } = await offer({ perPlayerLimit: 3 });
+      const p = await createPlayer(t);
+      expect((await reserve(p.cookie, { offerId: id, qty: 2 })).status).toBe(201);
+      await t.db.execute(sql`update offers set per_player_limit = 1 where id = ${id}`);
+      expect((await myLimit(id, p.cookie)).body).toEqual({ limit: 1, used: 2, remaining: 0 });
+    });
+
+    it('needs a login', async () => {
+      const { id } = await offer();
+      const res = await myLimit(id);
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    });
+
+    it('404s an unknown offer and 400s a malformed id', async () => {
+      const p = await createPlayer(t);
+      const missing = await myLimit(randomUUID(), p.cookie);
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+      expect((await myLimit('nope', p.cookie)).status).toBe(400);
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { Game, OfferDetail, OfferListQuery, OfferPage, UnitCell } from '@dropvault/contracts';
+import type { Game, MyLimitView, OfferDetail, OfferListQuery, OfferPage, UnitCell } from '@dropvault/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../clock/clock.js';
 import { DomainError } from '../common/domain-error.js';
@@ -33,5 +33,14 @@ export class CatalogService {
     if (!offer) throw new DomainError('NOT_FOUND', 404, 'offer not found');
     if (offer.stockType !== 'numbered') throw new DomainError('VALIDATION', 400, 'only numbered offers have a serial grid');
     return this.repo.units(this.db, id, viewerId, now);
+  }
+
+  /** The caller's remaining limit on the offer, for the UI only; reserve re-checks it atomically. */
+  async myLimit(offerId: string, userId: string): Promise<MyLimitView> {
+    const now = this.clock.now();
+    const offer = await this.repo.getOffer(this.db, offerId, now);
+    if (!offer) throw new DomainError('NOT_FOUND', 404, 'offer not found');
+    const used = await this.repo.ownedCount(this.db, offerId, userId, now);
+    return { limit: offer.perPlayerLimit, used, remaining: Math.max(0, offer.perPlayerLimit - used) };
   }
 }

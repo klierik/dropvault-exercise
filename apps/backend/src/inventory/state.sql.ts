@@ -18,6 +18,14 @@ export const availableUnitPredicate = (now: Date, alias?: string): SQL =>
   sql`(${col(alias, 'status')} = 'free' or (${col(alias, 'status')} = 'reserved' and ${col(alias, 'reserved_until')} <= ${now}))`;
 
 /**
+ * A unit that counts toward its holder's per-player limit at $now: sold, or held by a hold that has not lapsed.
+ * The reserve statement, its diagnostic read and GET /offers/:id/my-limit all use this, so the number a player
+ * sees is the number the reserve enforces.
+ */
+export const countsTowardLimitPredicate = (now: Date, alias?: string): SQL =>
+  sql`(${col(alias, 'status')} = 'sold' or (${col(alias, 'status')} = 'reserved' and ${col(alias, 'reserved_until')} > ${now}))`;
+
+/**
  * Derived drop state (§5.3), precedence top-down: ended > sold_out > live > upcoming. `hasAvailable` is a boolean SQL
  * expression: does the offer row `offerAlias` have at least one available unit. A boolean, not a count, so a filter
  * can use EXISTS and stop at the first available unit. Paused is a separate flag, not a state.

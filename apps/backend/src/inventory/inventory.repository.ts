@@ -1,7 +1,7 @@
 import type { ErrorCode } from '@dropvault/contracts';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { availableUnitPredicate } from './state.sql.js';
+import { availableUnitPredicate, countsTowardLimitPredicate } from './state.sql.js';
 import type { Db, Tx } from '../db/db.module.js';
 import { findAndReserveSql, type FindAndReserveParams, holderLockSql, intArray } from './reserve.sql.js';
 
@@ -48,7 +48,7 @@ export class InventoryRepository {
     }>(sql`
       select o.opens_at, o.ends_at, o.paused_at is not null as paused, o.per_player_limit,
         (select count(*)::int from units where offer_id = o.id and holder_id = ${p.holderId}
-           and (status = 'sold' or (status = 'reserved' and reserved_until > ${p.now}))) as owned,
+           and ${countsTowardLimitPredicate(p.now)}) as owned,
         (select count(*)::int from units where offer_id = o.id
            and ${availableUnitPredicate(p.now)}) as available,
         (select count(*)::int from units where offer_id = o.id and serial = any(${intArray(p.serials)})

@@ -1,5 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { availableUnitPredicate } from './state.sql.js';
+import { availableUnitPredicate, countsTowardLimitPredicate } from './state.sql.js';
 
 /** Postgres int[] literal, or NULL. Serials are validated ints, so the literal cannot carry anything else. */
 export const intArray = (xs: number[] | null): SQL =>
@@ -48,7 +48,7 @@ export const findAndReserveSql = (p: FindAndReserveParams): SQL => sql`
   ), owned as (
     select count(*)::int as n from units
     where offer_id = ${p.offerId} and holder_id = ${p.holderId}
-      and (status = 'sold' or (status = 'reserved' and reserved_until > ${p.now}))
+      and ${countsTowardLimitPredicate(p.now)}
   ), picked as (
     select u.id from units u, o, owned
     where u.offer_id = ${p.offerId}

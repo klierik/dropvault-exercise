@@ -29,7 +29,7 @@ src/            main.ts, app.module.ts, health.controller.ts
   seed/                   data.ts (fixed-seed PRNG: 3 games, 150 offers, 606 users; times relative to `now`),
                           seed.ts runSeed(db, now) (truncate + insert, one transaction), guard.ts (local hosts only),
                           cli.ts (migrate + seed; built into dist-seed/ so it never deletes a running backend's dist/)
-  catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; read-only repository (also listAll/getOffer for admin)
+  catalog/                public GET /games, /offers (OfferListQuery), /offers/:id, /offers/:id/units; GET /offers/:id/my-limit (session, own MyLimitController: CatalogController is class-level @Public); read-only repository (also listAll/getOffer for admin)
   admin/                  @Roles('admin'): POST/GET /admin/offers, PATCH /admin/offers/:id, POST :id/pause|resume, GET :id/stock;
                           admin.repository.ts writes offers (insert only if the game exists, paused_at, limit/TTL); units via inventory
                           GET /admin/orders?offerId&status&page (50 per page, newest first), GET /admin/orders/:id (+ payments, webhook events; bad id 404);
