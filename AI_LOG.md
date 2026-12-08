@@ -804,3 +804,9 @@ native
 fix minor issues
 ```
 → Claude fixed the review's deferred minors with failing tests first (85335b1): any 401 now ends the session through the query client, a failed logout keeps the session and shows a toast, and the API client no longer reads `Date.now()`. It also added a logout test. A second commit (8c06ef0) split vendor chunks (largest 315 kB), made nginx re-resolve the backend through Docker DNS (checked by recreating the backend container), and proxied `/api` without a trailing slash. Proof tests 5/5; full suite 394/394.
+
+### 17.6 · 14:03 UTC
+```text
+пуш і закрий #13
+```
+→ Pushed `develop` (the pre-push hook ran typecheck, lint and the full suite) and closed issue #13 with a summary of what was delivered.
