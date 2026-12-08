@@ -6,7 +6,8 @@ import { OfferSettingsForm } from './OfferSettingsForm';
 import { PauseToggle } from './PauseToggle';
 import { useStock } from './useAdmin';
 
-const notFound = (e: unknown) => e instanceof ApiError && e.status === 404;
+/** Unknown id → 404; a malformed one → 400 VALIDATION: both mean there is no such drop. */
+const notFound = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.code === 'VALIDATION');
 
 /** `/admin/drops/:id`: live stock (polled while live), kill switch, limit/TTL. */
 export function DropStockPage() {
@@ -47,17 +48,23 @@ export function DropStockPage() {
             <StatTile label="Sold" value={s.sold} />
             <StatTile label="Total" value={s.stockTotal} />
           </SimpleGrid>
-          <Text size="xs" c="dimmed">
-            Server time {formatDateTime(s.serverNow)}
-            {s.state === 'live' ? ' · refreshing every 2 s' : ''}
-          </Text>
+          {stock.isError ? (
+            <Text size="xs" c="red" role="status">
+              Last update failed; numbers as of {formatDateTime(s.serverNow)} (server time).
+            </Text>
+          ) : (
+            <Text size="xs" c="dimmed">
+              Server time {formatDateTime(s.serverNow)}
+              {s.state === 'live' ? ' · refreshing every 2 s' : ''}
+            </Text>
+          )}
         </>
       ) : stock.isError ? (
         <ErrorState error={stock.error} onRetry={() => void stock.refetch()} retrying={stock.isFetching} />
       ) : (
         <Skeleton lines={2} height={60} />
       )}
-      <OfferSettingsForm key={`${o.perPlayerLimit}-${o.reservationTtlSeconds}`} offer={o} />
+      <OfferSettingsForm offer={o} />
       <Anchor component={Link} to={`/admin/orders?offerId=${o.id}`}>
         Orders for this drop
       </Anchor>

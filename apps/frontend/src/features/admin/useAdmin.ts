@@ -10,6 +10,8 @@ export const stockKey = (id: string) => ['admin', 'offers', id, 'stock'] as cons
 
 /** Live stock moves under the admin's eyes: re-read every 2 s while the drop is live (paused live drops too). */
 export const STOCK_POLL_MS = 2_000;
+/** An upcoming drop is re-read slowly so the page turns live once it opens. */
+export const UPCOMING_POLL_MS = 10_000;
 
 export function useAdminOffers() {
   return useQuery({ queryKey: adminOffersKey, queryFn: () => api<OfferSummary[]>('/admin/offers') });
@@ -19,7 +21,10 @@ export function useStock(id: string) {
   return useQuery({
     queryKey: stockKey(id),
     queryFn: () => api<StockView>(`/admin/offers/${id}/stock`),
-    refetchInterval: (q) => (q.state.data?.state === 'live' ? STOCK_POLL_MS : false),
+    refetchInterval: (q) => {
+      const state = q.state.data?.state;
+      return state === 'live' ? STOCK_POLL_MS : state === 'upcoming' ? UPCOMING_POLL_MS : false;
+    },
   });
 }
 

@@ -84,6 +84,21 @@ describe('back office: create drop', { timeout: 20_000 }, () => {
     expect(posts()).toHaveLength(0);
   });
 
+  it('says what is wrong with the price and title in their own terms', async () => {
+    stub();
+    const user = userEvent.setup();
+    renderApp('/admin/drops/new');
+    await fillValid(user);
+    await setNumber(user, 'Price (USD)', '0');
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    await user.clear(title);
+    await user.type(title, '   ');
+    await user.click(screen.getByRole('button', { name: 'Create drop' }));
+    expect(await screen.findByText('Must be at least $0.01')).toBeInTheDocument();
+    expect(screen.getByText('Required')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+
   it('creates a drop and opens its page', async () => {
     stub();
     const user = userEvent.setup();

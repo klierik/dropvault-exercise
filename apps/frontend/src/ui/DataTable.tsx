@@ -16,7 +16,8 @@ export function DataTable<Row>({
 }: {
   columns: Column<Row>[];
   rows: Row[];
-  rowKey: (row: Row) => string;
+  /** `index` is for static, server-ordered lists whose rows may repeat (e.g. duplicate webhooks). */
+  rowKey: (row: Row, index: number) => string;
   caption?: string;
 }) {
   return (
@@ -31,8 +32,8 @@ export function DataTable<Row>({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {rows.map((row) => (
-            <Table.Tr key={rowKey(row)}>
+          {rows.map((row, i) => (
+            <Table.Tr key={rowKey(row, i)}>
               {columns.map((c) => (
                 <Table.Td key={c.key}>{c.render(row)}</Table.Td>
               ))}

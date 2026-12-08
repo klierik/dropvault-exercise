@@ -83,7 +83,7 @@ export function OrderDetailPage() {
       {o.webhookEvents.length === 0 ? (
         <Text c="dimmed">No webhooks received.</Text>
       ) : (
-        <DataTable caption="Webhook history" columns={webhookColumns} rows={o.webhookEvents} rowKey={(w) => `${w.receivedAt}-${w.type}-${w.outcome}-${w.eventId ?? ''}`} />
+        <DataTable caption="Webhook history" columns={webhookColumns} rows={o.webhookEvents} rowKey={(_w, i) => String(i)} />
       )}
     </Stack>
   );

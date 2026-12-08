@@ -2,6 +2,7 @@ import { ORDER_STATUSES, type AdminOrderView, type OrderStatus } from '@dropvaul
 import { Link, useSearchParams } from 'react-router';
 import {
   Anchor,
+  Button,
   DataTable,
   EmptyState,
   ErrorState,
@@ -58,6 +59,11 @@ export function OrdersPage() {
   const set = (f: AdminOrderFilters) => setSearch(orderFiltersToSearch(f));
 
   const data = orders.data;
+  // A drop from the URL that the list does not (yet) hold still shows: an active filter is never invisible.
+  const drops = (offers.data ?? []).map((o) => ({ value: o.id, label: o.title }));
+  if (filters.offerId && !drops.some((d) => d.value === filters.offerId)) {
+    drops.unshift({ value: filters.offerId, label: `Drop ${filters.offerId.slice(0, 8)}` });
+  }
   return (
     <Stack>
       <Group justify="space-between">
@@ -74,7 +80,7 @@ export function OrdersPage() {
           clearable
           allowDeselect
           w={320}
-          data={(offers.data ?? []).map((o) => ({ value: o.id, label: o.title }))}
+          data={drops}
           value={filters.offerId ?? null}
           onChange={(v) => set({ ...filters, offerId: v ?? undefined, page: 1 })}
         />
@@ -93,6 +99,8 @@ export function OrdersPage() {
         <Skeleton lines={6} />
       ) : !data ? (
         <ErrorState error={orders.error} onRetry={() => void orders.refetch()} retrying={orders.isFetching} />
+      ) : data.items.length === 0 && data.total > 0 ? (
+        <EmptyState title="No orders on this page" action={<Button onClick={() => set({ ...filters, page: 1 })}>Go to page 1</Button>} />
       ) : data.items.length === 0 ? (
         <EmptyState title="No orders match" />
       ) : (

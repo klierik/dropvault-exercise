@@ -81,6 +81,37 @@ describe('back office: orders', () => {
     expect(screen.getByText('rcpt_abc')).toBeInTheDocument();
   });
 
+  it('shows a drop filter from the URL even when the drop list lacks it', async () => {
+    stubApi({ 'GET /me': ok(ADMIN), 'GET /admin/offers': ok([]), [`GET /admin/orders?offerId=${OFFER}`]: ok(page([view()])) });
+    renderApp(`/admin/orders?offerId=${OFFER}`);
+    await screen.findByText('player1@dropvault.test');
+    expect(screen.getByLabelText('Drop', { selector: 'input' })).toHaveValue(`Drop ${OFFER.slice(0, 8)}`);
+  });
+
+  it('a page past the end offers a way back', async () => {
+    stubApi({
+      'GET /me': ok(ADMIN),
+      'GET /admin/offers': ok([]),
+      'GET /admin/orders?page=9': ok({ items: [], total: 3, page: 9, pageSize: 50 }),
+      'GET /admin/orders': ok(page([view()])),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/admin/orders?page=9');
+    await user.click(await screen.findByRole('button', { name: 'Go to page 1' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+  });
+
+  it('renders repeated identical webhooks without key clashes', async () => {
+    const dup = { receivedAt: '2026-12-08T12:01:01.000Z', type: 'payment.succeeded', eventId: null, signatureValid: true, outcome: 'duplicate' as const };
+    stubApi({ 'GET /me': ok(ADMIN), [`GET /admin/orders/${ORDER}`]: ok({ ...DETAIL, webhookEvents: [DETAIL.webhookEvents[0]!, dup, dup] }) });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderApp(`/admin/orders/${ORDER}`);
+    const history = await screen.findByRole('table', { name: 'Webhook history' });
+    expect(within(history).getAllByRole('row').slice(1)).toHaveLength(3);
+    expect(errors.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false);
+    errors.mockRestore();
+  });
+
   it('an unknown order is not found', async () => {
     stubApi({ 'GET /me': ok(ADMIN) });
     renderApp('/admin/orders/x');

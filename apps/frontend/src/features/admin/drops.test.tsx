@@ -151,6 +151,57 @@ describe('back office: drop stock page', () => {
     expect(screen.getByRole('button', { name: 'Resume sales' })).toBeInTheDocument();
   });
 
+  it('an upcoming drop is re-read until it opens', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubDrop({ detail: detail({ state: 'upcoming' }), stock: stock({ state: 'upcoming' }) });
+    renderApp(`/admin/drops/${A}`);
+    await screen.findByLabelText('Available: 40');
+    await act(() => vi.advanceTimersByTimeAsync(10_100));
+    expect(sent('GET', `/admin/offers/${A}/stock`).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a malformed drop id is not found', async () => {
+    stubApi({
+      'GET /me': ok(ADMIN),
+      'GET /offers/nope': { status: 400, body: { error: { code: 'VALIDATION', message: 'id: Invalid UUID' } } },
+      'GET /admin/offers/nope/stock': { status: 400, body: { error: { code: 'VALIDATION', message: 'id: Invalid UUID' } } },
+    });
+    renderApp('/admin/drops/nope');
+    expect(await screen.findByText('Drop not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it('a failed stock re-read says the numbers are stale', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubDrop();
+    let reads = 0;
+    overrideFetch((url) =>
+      url === `/api/admin/offers/${A}/stock` && ++reads > 1 ? Promise.resolve(json(500, { error: { code: 'INTERNAL', message: 'down' } })) : undefined,
+    );
+    renderApp(`/admin/drops/${A}`);
+    await screen.findByLabelText('Available: 40');
+    await act(() => vi.advanceTimersByTimeAsync(2_100));
+    expect(await screen.findByText(/last update failed/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Available: 40')).toBeInTheDocument();
+    expect(screen.queryByText(/refreshing every 2 s/)).not.toBeInTheDocument();
+  });
+
+  it('keeps unsaved edits when another admin changes the settings', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubDrop();
+    let reads = 0;
+    overrideFetch((url) => (url === `/api/offers/${A}` && ++reads > 1 ? Promise.resolve(json(200, detail({ perPlayerLimit: 4 }))) : undefined));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp(`/admin/drops/${A}`);
+    const limit = await screen.findByRole('textbox', { name: 'Per-player limit' });
+    await user.clear(limit);
+    await user.type(limit, '7');
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    expect(reads).toBeGreaterThanOrEqual(2);
+    expect(limit).toHaveValue('7');
+    expect(screen.getByText(/changed on the server.*limit 4/i)).toBeInTheDocument();
+  });
+
   it('refuses an out-of-range TTL or limit', async () => {
     stubDrop();
     const user = userEvent.setup();

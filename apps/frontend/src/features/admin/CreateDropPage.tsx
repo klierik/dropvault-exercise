@@ -47,7 +47,17 @@ export function CreateDropPage() {
       reservationTtlSeconds: num(ttl),
     });
     if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error.issues, { endsAt: endsAt ? 'Must be after opens' : 'Required', gameId: 'Pick a game' }));
+      setErrors(
+        fieldErrors(parsed.error.issues, {
+          gameId: 'Pick a game',
+          title: 'Required',
+          // The price is entered in dollars; the schema counts cents.
+          priceCents: (i) => (i.code === 'too_small' ? 'Must be at least $0.01' : i.code === 'too_big' ? 'Price is too high' : undefined),
+          opensAt: (i) => (opensAt && i.code === 'custom' ? 'Pick a date between 2000 and 2999' : undefined),
+          endsAt: (i) =>
+            !endsAt ? 'Required' : i.message === 'must be after opensAt' ? 'Must be after opens' : 'Pick a date between 2000 and 2999',
+        }),
+      );
       return;
     }
     setErrors({});

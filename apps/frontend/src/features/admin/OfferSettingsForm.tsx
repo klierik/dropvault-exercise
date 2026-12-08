@@ -6,12 +6,28 @@ import { useUpdateOffer } from './useAdmin';
 
 type Num = number | string;
 
-/** Limit and reservation TTL of one drop. Sends only what changed; remount (key) after a save to reload. */
+/**
+ * Limit and reservation TTL of one drop. Sends only what changed. When the server's values change (own save, or
+ * another admin, seen by the offer poll) the fields follow them, unless the admin is mid-edit: then the edits stay
+ * and a note shows the new server values.
+ */
 export function OfferSettingsForm({ offer }: { offer: OfferDetail }) {
   const update = useUpdateOffer(offer.id);
   const [limit, setLimit] = useState<Num>(offer.perPlayerLimit);
   const [ttl, setTtl] = useState<Num>(offer.reservationTtlSeconds);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The server values the fields were last taken from.
+  const [base, setBase] = useState({ limit: offer.perPlayerLimit, ttl: offer.reservationTtlSeconds });
+  if (base.limit !== offer.perPlayerLimit || base.ttl !== offer.reservationTtlSeconds) {
+    const untouched = limit === base.limit && ttl === base.ttl;
+    const matchesServer = limit === offer.perPlayerLimit && ttl === offer.reservationTtlSeconds;
+    if (untouched || matchesServer) {
+      setBase({ limit: offer.perPlayerLimit, ttl: offer.reservationTtlSeconds });
+      setLimit(offer.perPlayerLimit);
+      setTtl(offer.reservationTtlSeconds);
+    }
+  }
+  const serverMoved = base.limit !== offer.perPlayerLimit || base.ttl !== offer.reservationTtlSeconds;
 
   const changes: Record<string, unknown> = {};
   if (limit !== offer.perPlayerLimit) changes.perPlayerLimit = typeof limit === 'number' ? limit : undefined;
@@ -47,6 +63,12 @@ export function OfferSettingsForm({ offer }: { offer: OfferDetail }) {
             error={errors.reservationTtlSeconds}
           />
         </SimpleGrid>
+        {serverMoved && (
+          <Text size="sm" c="orange" role="status">
+            Changed on the server while you were editing: limit {offer.perPlayerLimit}, TTL {offer.reservationTtlSeconds} s. Saving sends
+            your values.
+          </Text>
+        )}
         <Text size="sm" c="dimmed">
           Applies to new reservations; existing holds keep their expiry.
         </Text>
