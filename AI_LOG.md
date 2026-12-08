@@ -1186,3 +1186,9 @@ native
 status?
 ```
 → Clean run measured at 6 min 02 s (no-cache build, base images already pulled); verify-dropvault 5/5 PASS; reseeded; status, CLAUDE.md and rules updated (5019474); issue #18 ticked and commented. A fresh Opus reviewer then checked the new DECISIONS text against the code and found seven issues (two request rates that contradicted each other, unmarked projections, a caching plan that a session cookie on every call would defeat, non-existent facet counts, a wrong `Secure`-cookie claim, decision 3 without a trade-off, scale over half a page); all but the length were fixed (c07448e).
+
+### 25.5 · 20:10 UTC
+```text
+update and push
+```
+→ Nothing else had changed; Claude logged this prompt and pushed it.
