@@ -16,9 +16,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # Webhooks go to the webhookUrl the backend sends with each payment. Until the backend joins compose (Task 12),
-  # a backend on the host gives a localhost URL the container cannot reach: run the mock with
-  # `pnpm --filter payment-mock dev` instead when testing webhooks end to end.
+  # Webhooks go to the webhookUrl the backend sends with each payment (here http://backend:3000/webhooks/payment).
   payment-mock:
     build:
       context: .
@@ -33,6 +31,36 @@ services:
       - "${PAYMENT_MOCK_PORT:-4000}:4000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-dropvault}:${POSTGRES_PASSWORD:-dropvault}@postgres:5432/${POSTGRES_DB:-dropvault}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-only-change-me}
+      PAYMENT_MOCK_URL: http://payment-mock:4000
+      PAYMENT_MOCK_API_KEY: ${PAYMENT_MOCK_API_KEY:-dev-only-change-me}
+      # Base of the webhookUrl handed to the mock, so it must be reachable from the mock's container.
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://backend:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      # Dev stack: enables the admin-only /__test API (clock, sweep, sessions, seed) the proof tests drive.
+      CLOCK_MODE: ${CLOCK_MODE:-controllable}
+      RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-420}
+      SWEEP_INTERVAL_MS: ${SWEEP_INTERVAL_MS:-15000}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment-mock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
       interval: 2s
       timeout: 3s
       retries: 30
