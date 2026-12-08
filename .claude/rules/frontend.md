@@ -5,7 +5,7 @@ paths:
 
 # apps/frontend
 
-Status: Tasks 17 and 19 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages, My purchases with the receipt modal, gift claim page, back office (drops, create drop, live stock and kill switch, orders, order detail with webhook history).
+Status: done (all tasks) — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages, My purchases with the receipt modal, gift claim page, back office (drops, create drop, live stock and kill switch, orders, order detail with webhook history).
 
 How to write code here (src/ui layer, API client, server clock, URL filters, tests): the `react-frontend-conventions` skill. This file holds the facts.
 

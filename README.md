@@ -6,7 +6,7 @@ Design choices and trade-offs: [`DECISIONS.md`](DECISIONS.md).
 
 ## Setup
 
-Needs Docker (with compose). From a clean clone:
+Needs Docker (with compose). From a clean clone (about 6 minutes on a laptop with the base images already pulled; the first pull of the Node, Postgres and nginx images adds to that):
 
 ```bash
 docker compose up -d --build --wait                            # Postgres, payment mock, backend, frontend; returns once all are healthy (migrated)
