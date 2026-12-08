@@ -98,6 +98,24 @@ A `succeeded` webhook can arrive after the reservation lapsed (slow provider, de
 
 **Proof:** `test/integration/webhook.test.ts` ("late payment"): units untouched → `applied`; a newer hold of the same player used the limit (pooled and numbered) → `late_refunded`, owned stays at the limit; units untouched but paused or ended → `late_refunded`; a refunded order stays refunded when its other payment succeeds; pooled with stock left → `late_fulfilled`, the rival's units intact; last unit sold elsewhere → `late_refunded`, refunded once, sold count unchanged; numbered serial taken, after `ends_at`, while paused → `late_refunded`; refund provider down → `refund_pending`, a later flush refunds exactly once.
 
+## Authorization: who sees an order, and gifts
+
+**Options**
+- **Ownership in the SQL of every player query:** each repository function a player route uses takes the session's user id and filters on it in the `WHERE`; there is no player read by order id alone.
+- **PostgreSQL row-level security** on `orders`, `payments`, `gift_claims`: a policy such as `buyer_id = current_setting('app.user_id')::uuid OR (holder_id = … AND status = 'confirmed')`.
+- Load the row, then compare ids in the service.
+
+**Choice: ownership in SQL** (`orders/orders.repository.ts`). `GET /orders/:id` matches `buyer_id = me OR (holder_id = me AND status = 'confirmed')`; `GET /me/purchases` and the gift reads filter the same way. Anyone else, an admin on these player routes included, a malformed id, and an unknown id get one identical 404, so order ids and gift tokens cannot be probed. Fields follow the role: payments and the recipient's email go to the buyer only, the receipt id to the holder only and only when confirmed.
+
+**RLS considered and deferred.** It would make a forgotten filter fail closed (empty result instead of someone else's row), which is its real value. What it needs here: an app role that does not own the tables (owners bypass RLS unless `FORCE ROW LEVEL SECURITY`), `SET LOCAL app.user_id` inside a transaction on every player request (plain `SET` would leak one player's id to the next request on a pooled connection), and a second role with `BYPASSRLS` for the webhook, sweeper, admin and reserve paths, which act for no single player. Gifts make the order policy an `OR` over two people and move "the recipient sees it only once confirmed" into the schema. `units` cannot be under RLS at all: the serial grid shows other players' holds and reserve and the per-player limit count other rows. Field rules are not row rules, so code still picks the fields. Cost in the time box: two roles, a compose init script, two connections in `DbModule`, policy migrations and re-running tasks 5–9 under the restricted role, for three read-only tables. Production hardening, not a correctness gap: `test/integration/orders.test.ts` and `gifts.test.ts` prove the 404s.
+
+**Gifts.** Units count against the recipient from the reserve on (`holder_id`). On confirm the webhook stores a receipt id (16 random bytes, base64url) and a claim row with only the SHA-256 of a 32-byte token, expiring after `GIFT_CLAIM_TTL_HOURS` (72); the link is delivered as a log line. The gift is in the recipient's purchases at once, with the receipt; the buyer sees it as sent, without the receipt. A refunded gift never reached the recipient, so they do not see it.
+- `GET /gifts/:token` and `POST /gifts/:token/claim` need the recipient's login: the token is looked up by its hash **and** `recipient_id = me`, so a leaked link is a 404 for everyone else.
+- Claim is one statement: `UPDATE gift_claims SET used_at = $now WHERE token_hash = $h AND recipient_id = $me AND used_at IS NULL AND expires_at > $now`. Ten parallel claims give one 200 and nine 409 `GIFT_ALREADY_CLAIMED`; at `expires_at` and after, 410 `GIFT_EXPIRED`. The read after zero rows only picks the error.
+- Expiry changes nothing else: units stay the recipient's and keep counting toward the limit, the purchase and receipt stay listed, and a claimed gift stays readable. Claiming moves no units; it marks the gift as received.
+
+**Trade-off:** the claim adds no ownership the recipient did not already have; it exists so the link is single-use and expires. A recipient who never logs in still owns the units, which is what the user asked for (visible right after confirm).
+
 ## Back-office capability: kill switch
 
 **Options**
