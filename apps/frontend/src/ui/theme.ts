@@ -38,6 +38,8 @@ export const theme = createTheme({
   primaryShade: 7,
   colors: { vault, ember },
   defaultRadius: 'md',
+  // Buttons, checkboxes and the like show a hand cursor (Mantine's default is the arrow).
+  cursorType: 'pointer',
   fontFamily: fontStack,
   fontFamilyMonospace: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   headings: { fontFamily: fontStack, fontWeight: '700' },

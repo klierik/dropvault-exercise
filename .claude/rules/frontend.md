@@ -25,7 +25,7 @@ src/
   router.tsx              route table (exported `routes`, also used by tests)
   api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock.syncNow
   api/server-clock.ts     createServerClock(localNow) → sync/syncNow/now/subscribe, serverClock, useServerNow(intervalMs = 1000); the only reader of local time
-  ui/                     theme.ts (primary "vault" violet, "ember" accent), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
+  ui/                     theme.ts (primary "vault" violet, "ember" accent, `cursorType: pointer`), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
   ui/DateTimeRangePicker/ custom: one trigger + popover (range calendar, from/to time), draft until Apply, emits ISO UTC, shows the browser zone
   app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
                           query-client.ts (any 401 from a query/mutation → session null → login), test-app.tsx (renderApp(path), stubApi(replies))

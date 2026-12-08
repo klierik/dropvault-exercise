@@ -1,10 +1,24 @@
 import { Anchor, AppShell as MAppShell, Button, Container, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useMatch, useResolvedPath } from 'react-router';
 
 export interface NavItem {
   label: string;
   to: string;
+}
+
+/**
+ * A nav entry styled as current while its section is open (`/admin` stays current on `/admin/drops`;
+ * `/` only on itself). NavLink adds `aria-current="page"`; the variant makes it visible.
+ */
+function NavButton({ item }: { item: NavItem }) {
+  const end = item.to === '/';
+  const current = useMatch({ path: useResolvedPath(item.to).pathname, end }) !== null;
+  return (
+    <Button component={NavLink} to={item.to} end={end} variant={current ? 'light' : 'subtle'} size="sm">
+      {item.label}
+    </Button>
+  );
 }
 
 /** Page frame: brand, nav (built by the caller from the session's role), user and logout. */
@@ -30,9 +44,7 @@ export function AppShell({
               </Anchor>
               <Group gap="xs" component="nav" aria-label="Main">
                 {nav.map((item) => (
-                  <Button key={item.to} component={NavLink} to={item.to} end={item.to === '/'} variant="subtle" size="sm">
-                    {item.label}
-                  </Button>
+                  <NavButton key={item.to} item={item} />
                 ))}
               </Group>
             </Group>

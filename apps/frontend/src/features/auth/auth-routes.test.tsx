@@ -51,6 +51,17 @@ describe('session and role routes', () => {
     expect(await screen.findByRole('link', { name: 'Back office' })).toBeInTheDocument();
   });
 
+  it('the nav marks the current section, including its sub-pages', async () => {
+    stubApi({ ...CATALOG, 'GET /me': { status: 200, body: ADMIN } });
+    renderApp('/admin/drops');
+    const current = await screen.findByRole('link', { name: 'Back office' });
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(current).toHaveAttribute('data-variant', 'light');
+    const other = screen.getByRole('link', { name: 'Drops' });
+    expect(other).not.toHaveAttribute('aria-current');
+    expect(other).toHaveAttribute('data-variant', 'subtle');
+  });
+
   it('logging in goes to the next path; a hostile next goes home', async () => {
     stubApi({ ...CATALOG, 'GET /me': UNAUTHENTICATED, 'POST /auth/login': { status: 200, body: PLAYER } });
     const { router } = renderApp('/login?next=%2F%2Fevil.example');
