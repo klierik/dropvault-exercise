@@ -5,7 +5,7 @@ paths:
 
 # apps/frontend
 
-Status: Task 15 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages. Purchases and back-office pages are placeholders until Tasks 16–17.
+Status: Task 15 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose, catalog page with URL filters and the DateTimeRangePicker, drop page with the SerialPicker, reservation and order-return pages, My purchases with the receipt modal. Gift claim and back-office pages are placeholders until Tasks 16–17.
 
 How to write code here (src/ui layer, API client, server clock, URL filters, tests): the `react-frontend-conventions` skill. This file holds the facts.
 
@@ -25,7 +25,7 @@ src/
   router.tsx              route table (exported `routes`, also used by tests)
   api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock.syncNow
   api/server-clock.ts     createServerClock(localNow) → sync/syncNow/now/subscribe, serverClock, useServerNow(intervalMs = 1000); the only reader of local time
-  ui/                     theme.ts (primary "vault" violet, "ember" accent, `cursorType: pointer`), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
+  ui/                     theme.ts (primary "vault" violet, "ember" accent, `cursorType: pointer`), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OrderStatusBadge, OfferCard, QrCode, format.ts (formatPrice, formatDateTime), toast, test-utils.tsx
   ui/DateTimeRangePicker/ custom: one trigger + popover (range calendar, from/to time), draft until Apply, emits ISO UTC (end = whole minute, e.g. 23:59:59.999; a start day with no end day = open end), shows the browser zone
   ui/SerialPicker/        custom: role="grid" of rows/gridcells, roving tabindex (one cell tabIndex 0), Arrows / Home-End (row) / PageUp-Down (±5 rows) / Enter-Space, no wrap; only `free` cells selectable, `maxSelectable` caps new picks (polite status line "Limit reached…"); states by colour + pattern + mark + aria-label (serial-picker.css)
   app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
@@ -33,6 +33,7 @@ src/
   features/catalog/       CatalogPage (`/`), Filters, useOffers / useGames, query-params.ts (filters ⇄ URL, same keys as GET /offers; invalid keys dropped); picks push history (Back undoes), typing replaces
   features/drop/          DropPage (`/drops/:id`, public; reserve needs a session: qty capped at min(available, my-limit remaining), a gift by the drop's limit (the server checks the recipient); opening countdown end refetches; a failed background refresh keeps data and input, numbered SerialPicker + "Any available", optional gift email), useDrop (offer/units/my-limit keys, all three refreshed every 5 s while live; malformed id → "Drop not found"; useReserve invalidates on stale-stock codes)
   features/checkout/      ReservationPage (`/reservations/:id`: Countdown to expiresAt on the server clock, Pay → POST checkout → browser.assign(payUrl); lapsed / RESERVATION_EXPIRED → disabled; converted / ALREADY_PAID → link to the order; any orderId → "View order status"; re-read every 15 s while held so a moved server clock shows), OrderReturnPage (`/orders/:id/return`: polls GET /orders/:id every 1.5 s while awaiting_payment, read-only), useCheckout
+  features/purchases/     PurchasesPage (`/purchases`: DataTable of GET /me/purchases; "Gift to <email>" for sent gifts, "Gift from <name>" + claimed state for received; Receipt button only when the row has `receiptId`), ReceiptModal (QrCode of `receiptId`, id as text), usePurchases (`purchasesKey`), unitsLabel
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```
