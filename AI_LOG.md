@@ -981,3 +981,9 @@ native, go ahead
 fix minor issues
 ```
 → Claude fixed the nine deferred review minors, each with a failing test first (Divider CSS checked in the build): upcoming stock page turns live on its own, stale stock marked when a re-read fails, malformed drop id is "not found", create-form messages in dollars and plain words, settings form keeps unsaved edits when another admin changes them, orders drop filter and past-the-end page, duplicate webhook rows keyed by position (bc75ea9).
+
+### 23.5 · 18:57 UTC
+```text
+push and close
+```
+→ Claude pushed `develop` (pre-push hook: typecheck, lint, full suite), commented the commit list and checks on issue #17 and closed it.
