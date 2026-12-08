@@ -17,6 +17,17 @@ describe('createQueryClient', () => {
     expect(client.getQueryData(sessionKey)).toBeNull();
   });
 
+  it("a 401 drops the previous user's cached data, so the next login never sees it", async () => {
+    const client = createQueryClient({ retry: false });
+    client.setQueryData(sessionKey, PLAYER);
+    client.setQueryData(['me', 'reservations'], [{ reservationId: 'r1' }]);
+    client.setQueryData(['purchases'], [{ orderId: 'o1' }]);
+    await client.fetchQuery({ queryKey: ['order', 'o1'], queryFn: lapsed }).catch(() => {});
+    expect(client.getQueryData(['me', 'reservations'])).toBeUndefined();
+    expect(client.getQueryData(['purchases'])).toBeUndefined();
+    expect(client.getQueryData(sessionKey)).toBeNull();
+  });
+
   it('a 401 from a mutation ends the session too', async () => {
     const client = createQueryClient({ retry: false });
     client.setQueryData(sessionKey, PLAYER);

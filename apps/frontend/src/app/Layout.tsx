@@ -15,7 +15,7 @@ function navFor(user: SessionUser | null, ongoing: number): NavItem[] {
 
 export function Layout() {
   const { user } = useSession();
-  const ongoing = useOngoingReservations(user !== null);
+  const { ongoing } = useOngoingReservations(user !== null);
   const logout = useLogout();
   const navigate = useNavigate();
   return (

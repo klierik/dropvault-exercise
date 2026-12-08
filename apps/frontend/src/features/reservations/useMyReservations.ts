@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { MyReservation } from '@dropvault/contracts';
+import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import { useServerNow } from '../../api/server-clock';
+import { serverClock } from '../../api/server-clock';
 
 export const myReservationsKey = ['me', 'reservations'] as const;
 
@@ -11,11 +12,25 @@ export function useMyReservations(enabled: boolean) {
 }
 
 /**
- * The ones still unexpired on the server clock now: a hold lapses without any event, so rows drop out on the
- * clock's tick, not on a refetch. Empty while loading or on error (the nav link just stays hidden).
+ * The holds still unexpired on the server clock. A hold lapses without any event, so one timer fires at the
+ * earliest expiry (and a server-clock re-sync re-checks) instead of ticking every second: the nav that uses this
+ * sits on every page. `ongoing` is empty while loading or on error (the nav link just stays hidden).
  */
-export function useOngoingReservations(enabled: boolean): MyReservation[] {
+export function useOngoingReservations(enabled: boolean) {
   const query = useMyReservations(enabled);
-  const now = useServerNow();
-  return (query.data ?? []).filter((r) => Date.parse(r.expiresAt) > now);
+  const [now, setNow] = useState(() => serverClock.now());
+  const ongoing = (query.data ?? []).filter((r) => Date.parse(r.expiresAt) > now);
+  const nextExpiry = ongoing.length > 0 ? Math.min(...ongoing.map((r) => Date.parse(r.expiresAt))) : null;
+
+  useEffect(() => {
+    if (nextExpiry === null) return;
+    const id = setTimeout(() => setNow(serverClock.now()), Math.max(0, nextExpiry - serverClock.now()) + 1);
+    return () => clearTimeout(id);
+  }, [nextExpiry]);
+  useEffect(() => {
+    const unsubscribe = serverClock.subscribe(() => setNow(serverClock.now()));
+    return () => void unsubscribe();
+  }, []);
+
+  return { query, ongoing };
 }

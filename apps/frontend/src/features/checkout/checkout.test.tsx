@@ -190,6 +190,17 @@ describe('order return page', () => {
     expect(callsTo('/orders/o1')).toHaveLength(before);
   });
 
+  it('re-reads a failed payment slowly while its hold lasts', async () => {
+    serverClock.syncNow(NOW);
+    const failed = order({ reservationId: 'r1', reservationExpiresAt: at(5 * 60_000), payments: [{ status: 'failed', createdAt: NOW }] });
+    stubApi({ 'GET /me': ok(PLAYER), 'GET /orders/o1': ok(failed) });
+    renderApp('/orders/o1/return');
+    expect(await screen.findByText('Payment failed')).toBeInTheDocument();
+    const before = callsTo('/orders/o1').length;
+    await new Promise((r) => setTimeout(r, 2_000));
+    expect(callsTo('/orders/o1')).toHaveLength(before);
+  });
+
   it('waits again once a retry payment is pending', async () => {
     const retrying = order({
       reservationId: 'r1',

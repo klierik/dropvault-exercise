@@ -1,7 +1,7 @@
 import type { MyReservation } from '@dropvault/contracts';
 import { Link } from 'react-router';
 import { Anchor, Card, Countdown, EmptyState, ErrorState, formatPrice, Group, Skeleton, Stack, Text, Title } from '../../ui';
-import { useMyReservations, useOngoingReservations } from './useMyReservations';
+import { useOngoingReservations } from './useMyReservations';
 
 function ReservationRow({ r }: { r: MyReservation }) {
   const what = r.serials?.length ? `Serials ${r.serials.map((s) => `#${s}`).join(', ')}` : `Quantity ${r.qty}`;
@@ -30,8 +30,7 @@ function ReservationRow({ r }: { r: MyReservation }) {
 
 /** `/reservations`: the caller's ongoing holds; a row opens its payment page. Reservations cannot be extended. */
 export function MyReservationsPage() {
-  const query = useMyReservations(true);
-  const ongoing = useOngoingReservations(true);
+  const { query, ongoing } = useOngoingReservations(true);
 
   if (query.isPending) return <Skeleton lines={3} height={24} />;
   if (query.error && !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;

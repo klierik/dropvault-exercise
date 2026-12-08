@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CheckoutResponse, OrderView, ReservationView } from '@dropvault/contracts';
 import { api } from '../../api/client';
 import { serverClock } from '../../api/server-clock';
-import { failedAndLapsed } from './order-verdict';
+import { failedAndLapsed, latestPaymentFailed } from './order-verdict';
 import { myReservationsKey } from '../reservations/useMyReservations';
 
 export const reservationKey = (id: string) => ['reservation', id] as const;
@@ -10,6 +10,8 @@ export const orderKey = (id: string) => ['order', id] as const;
 
 /** How often the return page asks for the webhook's verdict. */
 export const ORDER_POLL_MS = 1_500;
+/** A failed payment while the hold lasts: only a retry from another tab can change it, so ask rarely. */
+export const ORDER_FAILED_POLL_MS = 10_000;
 
 /** Leaving the SPA for the provider's pay page. An object so tests can spy on it. */
 export const browser = {
@@ -46,7 +48,8 @@ export function useOrder(id: string) {
     // A failed payment whose hold lapsed has nothing left to wait for (the sweeper may not have marked it yet).
     refetchInterval: (q) => {
       const o = q.state.data;
-      return o?.status === 'awaiting_payment' && !failedAndLapsed(o, serverClock.now()) ? ORDER_POLL_MS : false;
+      if (o?.status !== 'awaiting_payment' || failedAndLapsed(o, serverClock.now())) return false;
+      return latestPaymentFailed(o) ? ORDER_FAILED_POLL_MS : ORDER_POLL_MS;
     },
   });
 }
