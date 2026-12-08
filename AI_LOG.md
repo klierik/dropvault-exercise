@@ -1160,3 +1160,29 @@ http://localhost:5173/drops/0f98b09d-ab20-473f-a1c8-67bf548e515b
 update and push, update ticket status
 ```
 → Claude curated this log, commented on issue #20 and asked before pushing because a parallel Task 18 session's commit (50a8812) sat in the same local branch.
+
+## Session 25 — 2026-12-08 · Task 18: final docs and submission readiness
+
+### 25.1 · 19:42 UTC
+```text
+/brainstorming Виконай "Task #18", оновлюй статус задачі в процесі виконання
+```
+→ Claude read issue #18, the brief, README, DECISIONS and AI_LOG, listed what was missing (decisions 6–7, latency, scale, security, AI workflow, stale "to be written" lines, a clumsy "What was cut") and offered three candidates for the "Claude was wrong" case, recommending the Task 9 late-payment limit bug caught by a fresh reviewer.
+
+### 25.2 · 19:44 UTC
+```text
+approve
+```
+→ Recommendation approved; Claude wrote the short design (late-payment bug as the main case, builder check as a second line) and a four-task plan.
+
+### 25.3 · 19:45 UTC
+```text
+native
+```
+→ Inline execution. Claude measured catalog and reserve latency on the stack, wrote the missing DECISIONS sections and the README cut list from the code (50a8812), committing only its own files because a parallel session had staged gift-copy changes. The 2 s time-to-halt UI figure turned out wrong for the drop page (it polls every 5 s) and was corrected from the code. Before the clean-machine check Claude asked, because `down -v` wipes the shared database; the user chose "Run now".
+
+### 25.4 · 19:59 UTC
+```text
+status?
+```
+→ Clean run measured at 6 min 02 s (no-cache build, base images already pulled); verify-dropvault 5/5 PASS; reseeded; status, CLAUDE.md and rules updated (5019474); issue #18 ticked and commented. A fresh Opus reviewer then checked the new DECISIONS text against the code and found seven issues (two request rates that contradicted each other, unmarked projections, a caching plan that a session cookie on every call would defeat, non-existent facet counts, a wrong `Secure`-cookie claim, decision 3 without a trade-off, scale over half a page); all but the length were fixed (c07448e).
