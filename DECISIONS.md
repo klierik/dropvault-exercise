@@ -1,7 +1,7 @@
 # DropVault — Decisions
 
 Each decision: options considered, the choice, and what it costs. Code references are under `apps/backend/src/`.
-Order: the brief's seven decisions (1–7), authorization and gifts, the back-office kill switch, the written KPIs (caching is decision 6; then own KPI, latency, scale, security), then the AI workflow. Numbers marked `estimate` were not measured; the others were measured on a laptop against the compose stack.
+Order: the brief's seven decisions (1–7), authorization and gifts, the back-office kill switch, the written KPIs (caching is decision 6; then own KPI, latency, scale, security), then the AI workflow. Numbers marked `estimate` are targets or back-of-envelope arithmetic; the rest were measured on a laptop against the compose stack or are constants in the code.
 
 ## 1. Inventory model
 
@@ -59,6 +59,8 @@ Order: the brief's seven decisions (1–7), authorization and gifts, the back-of
 - **TTL boundary.** A webhook that read `$now` a moment before the hold lapsed but sells after the sweeper (or a competing reserve) took the units finds them gone and refunds the payment instead of re-reserving. The window is milliseconds wide, existed before the sweeper (a competing reserve does the same), and still yields exactly one outcome per payment; closing it would mean falling through to the late path when the in-TTL sale comes up short.
 - **Test-only API** (`/__test/clock`, `/__test/clock/advance|reset`, `/__test/sweep`, `/__test/sessions`, `/__test/seed`): how the proof tests move time and trigger the sweeper against the running stack. The module is mounted only when `CLOCK_MODE=controllable`, every route needs an admin session, and each answers 404 unless the injected clock really is controllable. It is a dev and review tool: `CLOCK_MODE=system` (the default) has no such routes, and the backend refuses to start with `CLOCK_MODE=controllable` when `NODE_ENV=production` (the image's default; the dev compose stack sets `development`). `POST /__test/seed` reseeds with drop times relative to the controlled clock and wipes users, so callers log in again. Sessions are checked against the same clock and last 12 hours, so advancing it past 12 h logs every session out, the admin's included: log in again (or mint load-player sessions) after a long advance. The background sweeper keeps running in this mode, so a test should assert the resulting state (stock, order status) rather than the counts of its own `/__test/sweep` call when it cannot rule out a tick in between.
 
+**Trade-off:** units sit `reserved` in the table after their hold lapsed until the next reserve or a sweep touches them, so every query has to apply the predicate instead of reading `status`, and stock counts are computed, not stored. A reserve also scans past lapsed rows it then takes. In return no timer, queue or TTL store has to be correct for expiry to be correct, and a test moves time with one call instead of waiting.
+
 ## 4. Webhook handling
 
 **Options**
@@ -115,11 +117,11 @@ A `succeeded` webhook can arrive after the reservation lapsed (slow provider, de
 | What | Where | Key | TTL / invalidation |
 |---|---|---|---|
 | `GET /games`, offer metadata (title, game, category, price, times) | CDN (CloudFront) | path + normalised query string | 5 min; purge on admin create/edit |
-| `GET /offers` list pages and facet counts | CDN | path + normalised query string (filters, page) | 2–5 s, `stale-while-revalidate`; remaining stock and drop state on a list are a hint |
+| `GET /offers` list pages (items + total) | CDN | path + normalised query string (filters, page) | 2–5 s, `stale-while-revalidate`; remaining stock and drop state on a list are a hint |
 | `GET /offers/:id` for an `upcoming` drop | CDN | path | until `opens_at` (capped at 60 s) |
 | Static frontend | CDN | content hash | 1 year (as nginx does today) |
 
-**Never cached, by anyone, while a drop is live:** the availability a reserve decides on (the reserve statement always reads `units` and `offers` in its own snapshot); `paused_at` and the per-player limit (read in the reserve `WHERE` on every request, so the kill switch and a limit edit act on the next request); `GET /offers/:id/units` and `/my-limit` (per viewer: `reserved_by_me`, own remaining limit); reservations; orders, payment status and receipts; gift claims; anything behind the session cookie. A CDN would bypass cache for any request that carries the session cookie.
+**Never cached, by anyone, while a drop is live:** the availability a reserve decides on (the reserve statement always reads `units` and `offers` in its own snapshot); `paused_at` and the per-player limit (read in the reserve `WHERE` on every request, so the kill switch and a limit edit act on the next request); `GET /offers/:id/units` and `/my-limit` (per viewer: `reserved_by_me`, own remaining limit); reservations; orders, payment status and receipts; gift claims; anything else behind the session cookie. Every call from a logged-in browser carries the `dv_session` cookie (path `/`), the public catalog routes included, so the edge must strip the cookie on `GET /games`, `/offers` and `/offers/:id` (their answers do not depend on the viewer) and cache the anonymous answer; every other route keeps the cookie and bypasses the cache.
 
 **Trade-off:** a cached list can show a drop as live with stock for a few seconds after it sold out or paused. That is only a display: the reserve answers 409 with the real reason, and the drop page then refetches. In return the hottest read at drop opening (the catalog, see Scale) never reaches the database.
 
@@ -206,11 +208,11 @@ The burst number is the honest one: 300 requests share `POOL_MAX` = 30 connectio
 - **Holder lock queues:** many buyers gifting one recipient wait on one advisory lock.
 - **Checkout holds a connection during the provider call** (4): fine for a local mock, a real provider's latency would sit inside the transaction.
 - **Uncached catalog under a crowd:** at opening the catalog and drop page are read far more than reserve is called; today each read is a query (6).
-- **Polling:** each open drop page issues up to three requests every 5 s; 300k open pages would be ~180k requests/s of pure polling.
+- **Polling:** each open drop page issues up to three requests every 5 s; 300k open pages would be ~180k requests/s of pure polling (300k × 3 / 5 s, `estimate`).
 
 ## Scale: 300,000 players in the first 10 s of a 10,000-unit drop
 
-**What breaks first.** ~30k requests/s of reads (catalog, drop page, polls) and a few hundred thousand reserve attempts land on one backend and one Postgres. In order:
+**What breaks first.** A catalog and drop-page load per player (~30k requests/s over the 10 s), then ~180k requests/s of drop-page polling once the tabs are open (Latency), and up to 300k reserve attempts (all `estimate`), land on one backend and one Postgres. In order:
 1. **The connection pool**, long before CPU: 30 connections per instance, each reserve holding one for its two statements, the burst measured at p95 1.1 s with only 300 players (Latency). Requests time out while queueing.
 2. **The hot offer in Postgres:** 10k unit rows of one offer behind one index range; every reserve locks rows there and every poll counts them. Lock and scan contention, plus WAL from 10k updates, concentrate on one table range.
 3. **Reads that should never reach the database:** catalog and drop-page polling for 300k open tabs.
@@ -219,7 +221,7 @@ The burst number is the honest one: 300 requests share `POOL_MAX` = 30 connectio
 Only 10k of 300k players can succeed, so the goal is to refuse the other 290k cheaply and fairly, not to process them.
 
 **What I would change, in order of value**
-1. **Waiting room in front of the drop page:** players get a queue position at opening and are admitted at the rate the reserve path sustains (for example a few hundred per second); admission tokens are signed, so the reserve API rejects unadmitted calls at the edge. Turns a 10 s spike into a steady flow and makes "first come" fair.
+1. **Waiting room in front of the drop page:** players get a queue position at opening and are admitted at the rate the reserve path sustains (`estimate`: a few hundred per second; one instance took 300 reserves in ~1.1 s in the burst measurement); admission tokens are signed, so the reserve API rejects unadmitted calls at the edge. Turns a 10 s spike into a steady flow and makes "first come" fair.
 2. **CDN for the catalog and upcoming-drop pages** (6), and **push instead of polling** for live stock (SSE from a small fan-out service fed by a stock counter), so reads stop scaling with tab count.
 3. **RDS Proxy** in front of Postgres, more backend instances, and the in-flight cap and per-user rate limit moved to a shared store (ElastiCache) or the edge (WAF rate rules).
 4. **A Redis-backed reservation front for the hottest drops:** a Redis set of free unit ids (or a counter for pooled), `SPOP`/Lua per reserve with the per-player count in the same script, then an asynchronous write of the hold to Postgres, which stays the system of record for orders and payments. Postgres keeps the invariants it enforces today as a backstop (unique serial, status check), so a Redis bug can fail a sale but not oversell. Expiry then needs the clock-driven sweeper to return units to Redis. This is the change that costs most (two stores, reconciliation), so it comes after 1–3 show it is needed.
@@ -238,12 +240,13 @@ Only 10k of 300k players can succeed, so the goal is to refuse the other 290k ch
 - **Gift claim tokens:** 32 random bytes; only the SHA-256 is stored; expire after `GIFT_CLAIM_TTL_HOURS` (72); single use by one conditional `UPDATE`; need the recipient's login.
 - **No secrets in the repo:** every variable has a dev default in `apps/backend/src/config/env.ts` and is listed in the `.env.example` files; the defaults (`dev-only-change-me`) are documented as non-secrets.
 - **Input validation:** every request body and query goes through a zod schema from `@dropvault/contracts` (400 `VALIDATION`); serials, quantities and price ranges are bounded; SQL is parameterised (Drizzle).
-- **Session:** a JWT (HS256, 12 h, `iat`/`exp` from the injected clock) in an `httpOnly`, `SameSite=Lax` cookie (`Secure` when served over https); passwords hashed with bcrypt; the same 401 for unknown email and wrong password. The browser talks to the API on its own origin through nginx, so CORS is not enabled.
+- **Session:** a JWT (HS256, 12 h, `iat`/`exp` from the injected clock) in an `httpOnly`, `SameSite=Lax` cookie; `Secure` is set only when `PUBLIC_API_URL` is https, and that URL is the backend's address for the mock's webhooks (`http://backend:3000` in compose), not the browser origin, so it is off in the demo (pre-production list); passwords hashed with bcrypt; the same 401 for unknown email and wrong password. The browser talks to the API on its own origin through nginx, so CORS is not enabled.
 - **Test-only API** exists only with `CLOCK_MODE=controllable`, needs an admin, and the backend refuses to start that way with `NODE_ENV=production` (3).
 
 **Known gaps (accepted for the demo):** the session is stateless: the guard trusts the token's claims, so a role change or a logout (which only clears the cookie) does not revoke a token already issued before its 12 h expiry. Gift links land in application logs (Authorization and gifts). No signature max-age on webhooks (4: replay is harmless).
 
 **Before production**
+- Tie the cookie's `Secure` flag to the browser-facing origin (or always set it outside local dev) instead of `PUBLIC_API_URL`.
 - Override every default secret (`JWT_SECRET`, `WEBHOOK_SECRET`, `PAYMENT_MOCK_API_KEY`); the backend should refuse to start with `dev-only-change-me` under `NODE_ENV=production`. Secrets from AWS Secrets Manager.
 - Rate limits: login (per IP and per account, with backoff), reserve and checkout per user and per IP, shared across instances (WAF rate rules + ElastiCache).
 - Bot protection at drop opening: the waiting room with signed admission tokens, WAF Bot Control, a challenge for suspicious clients, one active session per account during a drop.
