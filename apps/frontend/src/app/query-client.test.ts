@@ -2,7 +2,7 @@ import { MutationObserver } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
 import { sessionKey } from '../features/auth/useSession';
-import { createQueryClient } from './query-client';
+import { createQueryClient, shouldRetry } from './query-client';
 
 const PLAYER = { id: 'u1', email: 'p@dropvault.test', role: 'player', displayName: 'P' };
 const lapsed = (): never => {
@@ -31,5 +31,15 @@ describe('createQueryClient', () => {
       .fetchQuery({ queryKey: ['offers'], queryFn: () => Promise.reject(new ApiError(409, 'SOLD_OUT', 'x')) })
       .catch(() => {});
     expect(client.getQueryData(sessionKey)).toEqual(PLAYER);
+  });
+});
+
+describe('shouldRetry', () => {
+  it('retries a server or network failure once, never a client error', () => {
+    expect(shouldRetry(0, new ApiError(502, 'INTERNAL', 'bad gateway'))).toBe(true);
+    expect(shouldRetry(1, new ApiError(502, 'INTERNAL', 'bad gateway'))).toBe(false);
+    expect(shouldRetry(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(shouldRetry(0, new ApiError(404, 'NOT_FOUND', 'gone'))).toBe(false);
+    expect(shouldRetry(0, new ApiError(409, 'SOLD_OUT', 'sold out'))).toBe(false);
   });
 });

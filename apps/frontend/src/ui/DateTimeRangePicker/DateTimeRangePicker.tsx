@@ -33,12 +33,18 @@ function draftFrom(value: DateTimeRange): Draft {
   };
 }
 
-/** Local calendar day + wall time → ISO UTC; null when the time is incomplete. */
-function toIso(day: string, time: string): string | null {
+/**
+ * Local calendar day + wall time → ISO UTC; null when the time is incomplete. `endOfMinute` makes an end
+ * cover its whole minute (the API's opensTo is inclusive: "until 23:59" includes 23:59:30). The Date
+ * constructor applies the zone offset of that day, so DST is handled; an ambiguous fall-back time
+ * (e.g. 01:30 twice) resolves to the earlier offset.
+ */
+function toIso(day: string, time: string, endOfMinute = false): string | null {
   const t = /^(\d{2}):(\d{2})$/.exec(time);
   if (!t) return null;
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  return new Date(y, m - 1, d, Number(t[1]), Number(t[2])).toISOString();
+  const [s, ms] = endOfMinute ? [59, 999] : [0, 0];
+  return new Date(y, m - 1, d, Number(t[1]), Number(t[2]), s, ms).toISOString();
 }
 
 function triggerText(value: DateTimeRange): string {
@@ -64,6 +70,7 @@ export function DateTimeRangePicker({
   label?: string;
 }) {
   const labelId = useId();
+  const reversedId = useId();
   const [opened, setOpened] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(value));
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -76,7 +83,7 @@ export function DateTimeRangePicker({
   const [startDay, endDay] = draft.range;
   const from = startDay ? toIso(startDay, draft.fromTime) : null;
   // One picked day and no end day = open-ended ("from that moment on"); click a day twice for a single day.
-  const to = endDay ? toIso(endDay, draft.toTime) : null;
+  const to = endDay ? toIso(endDay, draft.toTime, true) : null;
   const reversed = from !== null && to !== null && from > to;
   const canApply = from !== null && (endDay === null || to !== null) && !reversed;
 
@@ -94,8 +101,6 @@ export function DateTimeRangePicker({
         <Popover.Target>
           <Button
             variant="default"
-            aria-haspopup="dialog"
-            aria-expanded={opened}
             // Popover.Target replaces the button's id, so name it directly: "Opens: Any time".
             aria-label={`${label}: ${triggerText(value)}`}
             onClick={() => (opened ? setOpened(false) : open())}
@@ -137,7 +142,7 @@ export function DateTimeRangePicker({
               Times in {timeZone}
             </Text>
             {reversed && (
-              <Text size="sm" c="red" role="status">
+              <Text size="sm" c="red" role="status" id={reversedId}>
                 Start must be before end
               </Text>
             )}
@@ -145,7 +150,7 @@ export function DateTimeRangePicker({
               <Button variant="subtle" onClick={() => emit({ from: null, to: null })}>
                 Clear
               </Button>
-              <Button disabled={!canApply} onClick={() => canApply && emit({ from, to })}>
+              <Button disabled={!canApply} aria-describedby={reversed ? reversedId : undefined} onClick={() => canApply && emit({ from, to })}>
                 Apply
               </Button>
             </Group>

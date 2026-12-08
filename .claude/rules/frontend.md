@@ -26,10 +26,10 @@ src/
   api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock.syncNow
   api/server-clock.ts     createServerClock(localNow) → sync/syncNow/now/subscribe, serverClock, useServerNow(intervalMs = 1000); the only reader of local time
   ui/                     theme.ts (primary "vault" violet, "ember" accent, `cursorType: pointer`), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
-  ui/DateTimeRangePicker/ custom: one trigger + popover (range calendar, from/to time), draft until Apply, emits ISO UTC (a start day with no end day = open end), shows the browser zone
+  ui/DateTimeRangePicker/ custom: one trigger + popover (range calendar, from/to time), draft until Apply, emits ISO UTC (end = whole minute, e.g. 23:59:59.999; a start day with no end day = open end), shows the browser zone
   app/                    Layout (AppShell + nav by role; failed logout → toast, stays logged in), Placeholder,
-                          query-client.ts (any 401 from a query/mutation → session null → login), test-app.tsx (renderApp(path), stubApi(replies))
-  features/catalog/       CatalogPage (`/`), Filters, useOffers / useGames, query-params.ts (filters ⇄ URL, same keys as GET /offers; invalid keys dropped)
+                          query-client.ts (any 401 from a query/mutation → session null → login; `shouldRetry`: 5xx/network once, 4xx never), test-app.tsx (renderApp(path), stubApi(replies))
+  features/catalog/       CatalogPage (`/`), Filters, useOffers / useGames, query-params.ts (filters ⇄ URL, same keys as GET /offers; invalid keys dropped); picks push history (Back undoes), typing replaces
   features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
   pages/                  NotFound, Forbidden
 ```

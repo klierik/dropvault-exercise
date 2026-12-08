@@ -41,7 +41,8 @@ describe('DateTimeRangePicker', () => {
     const emitted = onChange.mock.calls[0]![0] as DateTimeRange;
     expect(emitted).toEqual({
       from: new Date(2026, 11, 10, 9, 30).toISOString(),
-      to: new Date(2026, 11, 12, 18, 0).toISOString(),
+      // The end covers its whole minute: the API's opensTo is inclusive, so 18:00:30 still counts.
+      to: new Date(2026, 11, 12, 18, 0, 59, 999).toISOString(),
     });
     // 09:30 in New York is 14:30 UTC: the value is converted, not the local digits with a Z.
     expect(emitted.from).toBe('2026-12-10T14:30:00.000Z');
@@ -65,8 +66,9 @@ describe('DateTimeRangePicker', () => {
     await setTime(user, 'From time', '18:00');
     await setTime(user, 'To time', '09:30');
 
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
-    expect(screen.getByText('Start must be before end')).toBeInTheDocument();
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    expect(apply).toBeDisabled();
+    expect(apply).toHaveAccessibleDescription('Start must be before end');
   });
 
   it('shows the current value in local time when reopened, and Clear empties it', async () => {
@@ -99,5 +101,17 @@ describe('DateTimeRangePicker', () => {
     await user.click(screen.getByRole('button', { name: /From 10 Dec 2026, 09:30/ }));
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(onChange).toHaveBeenCalledWith({ from: '2026-12-10T14:30:00.000Z', to: null });
+  });
+
+  it('the default end time 23:59 covers the whole last minute of the day', async () => {
+    const { user, onChange } = setup();
+    await user.click(screen.getByRole('button', { name: /any time/i }));
+    await user.click(screen.getByRole('button', { name: '10 December 2026' }));
+    await user.click(screen.getByRole('button', { name: '12 December 2026' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 11, 10, 0, 0).toISOString(),
+      to: new Date(2026, 11, 12, 23, 59, 59, 999).toISOString(),
+    });
   });
 });

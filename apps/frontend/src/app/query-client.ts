@@ -3,6 +3,15 @@ import { ApiError } from '../api/client';
 import { sessionKey } from '../features/auth/useSession';
 
 /**
+ * Retry policy: a 5xx or a network failure is retried once (a blip behind nginx), a 4xx never (the
+ * answer will not change). TanStack's default of 3 retries kept a failed page on a skeleton for ~7 s.
+ */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status < 500) return false;
+  return failureCount < 1;
+}
+
+/**
  * The app's query client. A 401 from any query or mutation means the session lapsed (cookie expired
  * or cleared): the session becomes null, so ProtectedRoute sends the user to /login?next=… instead of
  * every page showing its own error. GET /me itself answers 401 with null, so this never loops.
@@ -14,7 +23,7 @@ export function createQueryClient(queries: DefaultOptions['queries'] = {}): Quer
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: endSessionOn401 }),
     mutationCache: new MutationCache({ onError: endSessionOn401 }),
-    defaultOptions: { queries },
+    defaultOptions: { queries: { retry: shouldRetry, ...queries } },
   });
   return client;
 }

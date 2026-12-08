@@ -1,32 +1,48 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, EmptyState, ErrorState, OfferCard, Pagination, SimpleGrid, Skeleton, Stack, Title } from '../../ui';
-import { Filters } from './Filters';
-import { EMPTY_FILTERS, filtersToSearch, searchToFilters, type CatalogFilters } from './query-params';
+import { Button, EmptyState, ErrorState, Group, Loader, OfferCard, Pagination, SimpleGrid, Skeleton, Stack, Title } from '../../ui';
+import { Filters, type FilterChange } from './Filters';
+import { filtersToSearch, searchToFilters, type CatalogFilters } from './query-params';
 import { useOffers } from './useOffers';
 
-/** `/`: filters live in the URL (reload and share keep them); the server filters and pages. */
+/** `/`: filters live in the URL (reload, share and Back keep them); the server filters and pages. */
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
-  const filters = searchToFilters(params);
+  const filters = useMemo(() => searchToFilters(params), [params]);
   const offers = useOffers(filters);
 
-  const go = (next: CatalogFilters) => setParams(filtersToSearch(next), { replace: true });
+  // Merged into the latest URL (not this render's `filters`), so two changes landing together both stick.
+  const update = (patch: Partial<CatalogFilters>, { replace = false } = {}) =>
+    setParams((prev) => filtersToSearch({ ...searchToFilters(prev), ...patch }), { replace });
   // A different filter set is a different result list: page 3 of the old one means nothing there.
-  const changeFilters = (next: CatalogFilters) => go({ ...next, page: 1 });
+  const changeFilters: FilterChange = (patch, opts) => update({ ...patch, page: 1 }, opts);
 
   return (
     <Stack gap="lg">
-      <Title order={2}>Drops</Title>
+      <Group gap="sm">
+        <Title order={2}>Drops</Title>
+        {offers.isPlaceholderData && <Loader size="sm" role="status" aria-label="Updating results" />}
+      </Group>
       <Filters value={filters} onChange={changeFilters} />
       {offers.isPending ? (
         <Skeleton lines={6} height={24} />
       ) : offers.error ? (
-        <ErrorState error={offers.error} onRetry={() => void offers.refetch()} />
+        <ErrorState error={offers.error} onRetry={() => void offers.refetch()} retrying={offers.isFetching} />
+      ) : offers.data.items.length === 0 && offers.data.total > 0 ? (
+        // A stale link past the last page: the filters still match drops, only the page is gone.
+        <EmptyState
+          title="No drops on this page"
+          action={
+            <Button variant="light" onClick={() => update({ page: 1 }, { replace: true })}>
+              Go to page 1
+            </Button>
+          }
+        />
       ) : offers.data.items.length === 0 ? (
         <EmptyState
           title="No drops match these filters"
           action={
-            <Button variant="light" onClick={() => go(EMPTY_FILTERS)}>
+            <Button variant="light" onClick={() => setParams(new URLSearchParams())}>
               Clear filters
             </Button>
           }
@@ -41,7 +57,7 @@ export function CatalogPage() {
           <Pagination
             page={offers.data.page}
             total={Math.ceil(offers.data.total / offers.data.pageSize)}
-            onChange={(page) => go({ ...filters, page })}
+            onChange={(page) => update({ page })}
           />
         </>
       )}

@@ -29,6 +29,7 @@ const OFFER: OfferSummary = {
 };
 
 const page = (items: OfferSummary[]): OfferPage => ({ items, total: items.length, page: 1, pageSize: 24 });
+const UNKNOWN_GAME = '3e9a5f4b-6a7d-4c8e-9f0a-1b2c3d4e5f60';
 
 const base = { 'GET /me': UNAUTHENTICATED, 'GET /games': { status: 200, body: GAMES } };
 
@@ -91,5 +92,98 @@ describe('catalog page', () => {
     const priceFrom = screen.getByRole('textbox', { name: 'Price from' });
     await user.type(priceFrom, '-5');
     expect(priceFrom).toHaveValue('$5');
+  });
+
+  it('a hand-edited URL still renders, with the bad keys left out of the request', async () => {
+    stubApi({ ...base, 'GET /offers?state=live': { status: 200, body: page([OFFER]) } });
+    renderApp('/?category=hats&page=-2&priceMin=abc&state=live');
+    expect(await screen.findByRole('link', { name: 'Founders skin' })).toBeInTheDocument();
+  });
+
+  it('a price typed in writes the URL after the pause', async () => {
+    stubApi({
+      ...base,
+      'GET /offers': { status: 200, body: page([OFFER]) },
+      'GET /offers?priceMin=5.00': { status: 200, body: page([OFFER]) },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+    await user.type(await screen.findByRole('textbox', { name: 'Price from' }), '5');
+    await waitFor(() => expect(router.state.location.search).toBe('?priceMin=5.00'));
+  });
+
+  it('says why when the minimum price is above the maximum', async () => {
+    stubApi({ ...base, 'GET /offers?priceMin=50.00&priceMax=10.00': { status: 200, body: page([]) } });
+    renderApp('/?priceMin=50.00&priceMax=10.00');
+    expect(await screen.findByText('Price from is above price to')).toBeInTheDocument();
+  });
+
+  it('a page past the last result offers page 1, keeping the filters', async () => {
+    stubApi({
+      ...base,
+      'GET /offers?state=live&page=5': { status: 200, body: { items: [], total: 30, page: 5, pageSize: 24 } },
+      'GET /offers?state=live': { status: 200, body: page([OFFER]) },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/?state=live&page=5');
+    await user.click(await screen.findByRole('button', { name: 'Go to page 1' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?state=live'));
+  });
+
+  it('a game filter stays visible and removable when the game list is unavailable', async () => {
+    stubApi({
+      'GET /me': UNAUTHENTICATED,
+      'GET /games': { status: 502, raw: '<html>Bad Gateway</html>' },
+      [`GET /offers?gameIds=${UNKNOWN_GAME}`]: { status: 200, body: page([OFFER]) },
+    });
+    renderApp(`/?gameIds=${UNKNOWN_GAME}`);
+    // The pill (MultiSelect also keeps a hidden option with the same label).
+    expect((await screen.findAllByText('Unknown game')).some((el) => el.closest('.mantine-Pill-root'))).toBe(true);
+    expect(await screen.findByText('Could not load the game list')).toBeInTheDocument();
+  });
+
+  it('Back returns to the previous filters', async () => {
+    stubApi({
+      ...base,
+      'GET /offers?state=live': { status: 200, body: page([OFFER]) },
+      'GET /offers?category=skin&state=live': { status: 200, body: page([OFFER]) },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/?state=live');
+    await screen.findByRole('link', { name: 'Founders skin' });
+    await user.click(screen.getByLabelText('Category', { selector: 'input' }));
+    await user.click(await screen.findByRole('option', { name: 'Skin' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?category=skin&state=live'));
+    await router.navigate(-1);
+    await waitFor(() => expect(router.state.location.search).toBe('?state=live'));
+  });
+
+  it('after a failed load, changing a filter loads again', async () => {
+    stubApi({
+      ...base,
+      'GET /offers': { status: 502, raw: '<html>Bad Gateway</html>' },
+      'GET /offers?state=live': { status: 200, body: page([OFFER]) },
+    });
+    const user = userEvent.setup();
+    renderApp('/');
+    await screen.findByRole('alert');
+    await user.click(screen.getByLabelText('State', { selector: 'input' }));
+    await user.click(await screen.findByRole('option', { name: 'Live' }));
+    expect(await screen.findByRole('link', { name: 'Founders skin' })).toBeInTheDocument();
+  });
+
+  it('shows that results are updating while the old cards stay on screen', async () => {
+    stubApi({ ...base, 'GET /offers': { status: 200, body: page([OFFER]) } });
+    const stubbed = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.includes('state=live') ? new Promise<Response>(() => {}) : stubbed(url, init),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    await screen.findByRole('link', { name: 'Founders skin' });
+    await user.click(screen.getByLabelText('State', { selector: 'input' }));
+    await user.click(await screen.findByRole('option', { name: 'Live' }));
+    expect(await screen.findByLabelText('Updating results')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Founders skin' })).toBeInTheDocument();
   });
 });

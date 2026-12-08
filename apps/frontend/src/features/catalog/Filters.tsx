@@ -27,11 +27,15 @@ const SORT_OPTIONS: { value: CatalogSort; label: string }[] = [
 ];
 const TYPING_DELAY_MS = 300;
 
+/** `replace`: typing (search, price) replaces the history entry; a pick (select, picker) adds one, so Back undoes it. */
+export type FilterChange = (patch: Partial<CatalogFilters>, opts?: { replace?: boolean }) => void;
+
 /**
- * Every control reads `value` (the URL) and reports a whole next filter set. Search and price keep a
+ * Every control reads `value` (the URL) and reports only what it changed; the page merges the patch
+ * into the latest URL, so two changes landing together never undo each other. Search and price keep a
  * local copy while typing and report after a pause, so each keystroke is not a request.
  */
-export function Filters({ value, onChange }: { value: CatalogFilters; onChange: (next: CatalogFilters) => void }) {
+export function Filters({ value, onChange }: { value: CatalogFilters; onChange: FilterChange }) {
   const games = useGames();
 
   const [search, setSearch] = useState(value.q ?? '');
@@ -45,11 +49,23 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
     if (value.priceMin !== seen.priceMin || value.priceMax !== seen.priceMax) setPrice([value.priceMin, value.priceMax]);
   }
 
-  const pushSearch = useDebouncedCallback((q: string) => onChange({ ...value, q: q.trim() || null }), TYPING_DELAY_MS);
+  const pushSearch = useDebouncedCallback((q: string) => onChange({ q: q.trim() || null }, { replace: true }), TYPING_DELAY_MS);
   const pushPrice = useDebouncedCallback(
-    ([priceMin, priceMax]: PriceRangeValue) => onChange({ ...value, priceMin, priceMax }),
+    ([priceMin, priceMax]: PriceRangeValue) => onChange({ priceMin, priceMax }, { replace: true }),
     TYPING_DELAY_MS,
   );
+
+  // A game id from the URL that the list does not know (list failed, or game removed) still shows as a
+  // removable pill: an active filter must never be invisible.
+  const known = games.data ?? [];
+  const gameOptions = [
+    ...known.map((g) => ({ value: g.id, label: g.name })),
+    ...(games.isPending ? [] : value.gameIds.filter((id) => !known.some((g) => g.id === id))).map((id) => ({
+      value: id,
+      label: 'Unknown game',
+    })),
+  ];
+  const priceReversed = value.priceMin !== null && value.priceMax !== null && value.priceMin > value.priceMax;
 
   return (
     <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
@@ -66,9 +82,10 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
       <MultiSelect
         label="Games"
         placeholder={value.gameIds.length ? undefined : 'All games'}
-        data={(games.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
+        data={gameOptions}
+        error={games.error ? 'Could not load the game list' : undefined}
         value={value.gameIds}
-        onChange={(gameIds) => onChange({ ...value, gameIds })}
+        onChange={(gameIds) => onChange({ gameIds })}
       />
       <Select
         label="Category"
@@ -76,7 +93,7 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
         clearable
         data={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
         value={value.category}
-        onChange={(c) => onChange({ ...value, category: (c as Category | null) ?? null })}
+        onChange={(c) => onChange({ category: (c as Category | null) ?? null })}
       />
       <Select
         label="State"
@@ -84,10 +101,11 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
         clearable
         data={DROP_STATES.map((s) => ({ value: s, label: STATE_LABELS[s] }))}
         value={value.state}
-        onChange={(s) => onChange({ ...value, state: (s as DropState | null) ?? null })}
+        onChange={(s) => onChange({ state: (s as DropState | null) ?? null })}
       />
       <PriceRange
         value={price}
+        error={priceReversed ? 'Price from is above price to' : undefined}
         onChange={(next) => {
           setPrice(next);
           pushPrice(next);
@@ -96,13 +114,13 @@ export function Filters({ value, onChange }: { value: CatalogFilters; onChange: 
       <DateTimeRangePicker
         label="Opens"
         value={{ from: value.opensFrom, to: value.opensTo }}
-        onChange={({ from, to }) => onChange({ ...value, opensFrom: from, opensTo: to })}
+        onChange={({ from, to }) => onChange({ opensFrom: from, opensTo: to })}
       />
       <Select
         label="Sort"
         data={SORT_OPTIONS}
         value={value.sort}
-        onChange={(s) => onChange({ ...value, sort: (s as CatalogSort | null) ?? 'opens_at' })}
+        onChange={(s) => onChange({ sort: (s as CatalogSort | null) ?? 'opens_at' })}
       />
     </SimpleGrid>
   );
