@@ -52,6 +52,10 @@ The proofs add their own drops (titled `proof …`) to the catalog; run setup co
 
 In Claude Code, the `verify-dropvault` skill (`.claude/skills/verify-dropvault/SKILL.md`; ask Claude to "verify DropVault") checks the stack is up and seeded, runs the four proofs and prints a pass/fail table with the stock numbers.
 
+### Load test
+
+`node scripts/load.mjs` (Node 22.12+, no install needed) fires `POST /reservations` from up to 600 seeded load players at once against the running stack and prints status counts, latency p50/p95/p99 and the drop's stock. By default it creates its own pooled drop (300 players, 100 units, limit 1); `--players`, `--units`, `--limit`, `--qty` change that, `--offer <id>` targets an existing live drop, `--pay` also checks out and confirms each hold by signed webhook. Needs the test-only API below.
+
 ### Test-only API (dev stack only)
 
 The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*` (clock advance, sweep, load-player sessions, reseed at the controlled time). Every route needs an admin session. A backend with the default `CLOCK_MODE=system` has none of these routes, and one with `NODE_ENV=production` (the image's default; compose sets `development`) refuses to start with `CLOCK_MODE=controllable`.

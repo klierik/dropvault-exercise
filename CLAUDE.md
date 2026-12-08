@@ -40,6 +40,7 @@ docker compose up -d postgres                          start Postgres
 docker compose up -d --build --wait                    full stack: postgres, payment-mock, backend, frontend (returns when healthy)
 docker compose exec backend node apps/backend/dist/seed/cli.js   seed the compose stack (wipes it)
 pnpm --filter backend test:proof                       four proof tests against the running stack
+node scripts/load.mjs [--players N] [--pay]            load test: N seeded players reserve at once (running stack)
 ```
 
 MCP servers (`.mcp.json`, approve on first start): `mantine` (Mantine docs and props) and `context7` (current docs for React, Vite, TanStack, NestJS and others). React, Vite, NestJS and TanStack have no working official MCP server.
