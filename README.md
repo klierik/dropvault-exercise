@@ -9,17 +9,18 @@ Design choices and trade-offs: [`DECISIONS.md`](DECISIONS.md).
 Needs Docker (with compose). From a clean clone:
 
 ```bash
-docker compose up -d --build --wait                            # Postgres, payment mock, backend; returns once all are healthy (migrated)
+docker compose up -d --build --wait                            # Postgres, payment mock, backend, frontend; returns once all are healthy (migrated)
 docker compose exec backend node apps/backend/dist/seed/cli.js # demo data: wipes and reseeds the database
 ```
 
 | Service | URL |
 |---|---|
-| Backend API | http://localhost:3000 (`GET /health`) |
+| App (frontend) | http://localhost:5173 (log in with a test login below) |
+| Backend API | http://localhost:3000 (`GET /health`); the app reaches it as `/api/*` |
 | Payment mock | http://localhost:4000 (pay page for `payUrl`) |
 | Postgres | localhost:5432, db/user/password `dropvault` |
 
-Host ports follow `BACKEND_PORT`, `PAYMENT_MOCK_PORT`, `POSTGRES_PORT`. Every variable in `docker-compose.yml` has a dev default; the secrets there (`dev-only-change-me`) are not secrets: replace them anywhere shared.
+Host ports follow `FRONTEND_PORT`, `BACKEND_PORT`, `PAYMENT_MOCK_PORT`, `POSTGRES_PORT`. Every variable in `docker-compose.yml` has a dev default; the secrets there (`dev-only-change-me`) are not secrets: replace them anywhere shared.
 
 ## Test logins
 
@@ -53,6 +54,6 @@ The compose backend runs with `CLOCK_MODE=controllable`, which mounts `/__test/*
 
 ## What was cut
 
-- **Frontend:** not built yet (planned: catalog, drop page with serial picker, checkout, purchases, back office). The API is complete and covered by tests.
+- **Frontend pages:** only the foundation is built (login, role-aware shell, themed UI layer, server-clock countdowns). Catalog, drop page with serial picker, checkout, purchases and back office show placeholders for now. The API is complete and covered by tests.
 - Optional brief features (live stock for players, stock meter, manual refund, waiting room): not built.
 - Row-level security in Postgres: considered and deferred (`DECISIONS.md`, authorization); ownership is filtered in SQL and proven by tests.

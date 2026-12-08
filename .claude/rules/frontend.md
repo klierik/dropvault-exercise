@@ -5,14 +5,40 @@ paths:
 
 # apps/frontend
 
-Status: not created yet (plan Tasks 13–17). Replace this section with the real layout and commands when Task 13 lands.
+Status: Task 13 of 18 done — Vite app, themed UI layer over Mantine 9, API client with server clock, login, session, role routes, app shell, nginx image in compose. Catalog, drop, checkout, purchases and back-office pages are placeholders until Tasks 14–17.
 
 How to write code here (src/ui layer, API client, server clock, URL filters, tests): the `react-frontend-conventions` skill. This file holds the facts.
 
-## Stack (planned)
+## Stack
 
-- Vite + React 19, React Router, TanStack Query.
-- Mantine 8 (`@mantine/core`, `@mantine/dates`, `dayjs`) behind an own themed layer in `src/ui`; `qrcode` for receipts.
-- Custom components: `SerialPicker` (keyboard grid), `DateTimeRangePicker` (dates and times in one popover).
-- Vitest + Testing Library.
-- Port 5173; Vite dev proxy `/api` → backend :3000.
+- Vite 8 + React 19, React Router 8 (`react-router` package), TanStack Query 5.
+- Mantine 9 (`@mantine/core`, `hooks`, `dates`, `notifications`; `dayjs`) behind the own themed layer in `src/ui`; `qrcode` for receipts. Mantine docs: the `mantine` MCP server (v9 differs from v8, e.g. `Text` has no `color`, use `c`).
+- `@dropvault/contracts` resolved from its TypeScript sources (`source` condition in `vite.config.ts` and `tsconfig.json`); no contracts build needed.
+- Vitest + Testing Library + jsdom (`src/test-setup.ts` stubs `matchMedia`/`ResizeObserver` for Mantine).
+- ESLint: `@mantine/*` imports are an error outside `src/ui/**`.
+
+## Layout
+
+```
+src/
+  main.tsx                QueryClient + UiProvider + browser router
+  router.tsx              route table (exported `routes`, also used by tests)
+  api/client.ts           api<T>(path, init): base /api, cookie, ApiError {status, code, message} (non-JSON → INTERNAL), X-Server-Now → serverClock
+  api/server-clock.ts     createServerClock(localNow), serverClock, useServerNow(intervalMs = 1000)
+  ui/                     theme.ts (primary "vault" violet, "ember" accent), UiProvider, layout.ts, wrappers, Countdown, StateBadge, OfferCard, QrCode, toast, test-utils.tsx
+  app/                    Layout (AppShell + nav by role), Placeholder, test-app.tsx (renderApp(path), stubApi(replies))
+  features/auth/          LoginPage, useSession / useLogin / useLogout (sessionKey), ProtectedRoute, RoleRoute, safe-next.ts
+  pages/                  NotFound, Forbidden
+```
+
+## Commands (from the repo root)
+
+```
+pnpm --filter frontend dev      Vite on :5173; /api → VITE_API_PROXY (default http://localhost:3000), prefix stripped
+pnpm --filter frontend test     component and unit tests (no backend needed)
+pnpm --filter frontend build    tsc --noEmit + vite build → dist/
+```
+
+## Docker
+
+`apps/frontend/Dockerfile` (context: repo root): build stage runs `pnpm --filter frontend build`; runtime `nginx:1.29-alpine` with `nginx.conf`: `/api/` → `http://backend:3000/` (prefix stripped), SPA fallback to `index.html` (`no-cache`), `/assets/` cached a year. Compose service `frontend`: host port `${FRONTEND_PORT:-5173}` (the backend's `FRONTEND_URL` follows it), starts after the backend is healthy, healthcheck `GET /`.

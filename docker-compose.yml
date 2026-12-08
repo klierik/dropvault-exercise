@@ -47,7 +47,7 @@ services:
       PAYMENT_MOCK_API_KEY: ${PAYMENT_MOCK_API_KEY:-dev-only-change-me}
       # Base of the webhookUrl handed to the mock, so it must be reachable from the mock's container.
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://backend:3000}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${FRONTEND_PORT:-5173}}
       # Dev stack: enables the admin-only /__test API (clock, sweep, sessions, seed) the proof tests drive.
       # The backend refuses CLOCK_MODE=controllable when NODE_ENV=production (the image's default).
       NODE_ENV: ${NODE_ENV:-development}
@@ -63,6 +63,23 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The SPA, served by nginx, which also proxies /api/* to the backend (prefix stripped).
+  # The published port must match the backend's FRONTEND_URL (return and gift links).
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 2s
       timeout: 3s
       retries: 30

@@ -21,7 +21,7 @@ export function useOffers(f: OfferListQuery) {
 }
 
 // features/catalog/UpcomingPage.tsx
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { Countdown, MultiSelect, OfferCard, EmptyState, ErrorState, Skeleton } from '../../ui';   // never @mantine/core
 import { searchToFilters, filtersToSearch } from './query-params';
 import { useOffers } from './useOffers';
