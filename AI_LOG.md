@@ -685,3 +685,23 @@ fix minor issues
 push + update ticket
 ```
 → Pushed `develop` (pre-push: typecheck, lint, full suite) and commented the Task 11 commits and checks on issue #11; left it open for the user to close.
+
+## Session 15 — 2026-12-08 · Task 12: full stack in compose, proof tests, verify skill
+
+### 15.1 · 10:29 UTC
+```text
+/brainstorming Виконай "Task #12", оновлюй статус задачі в процесі виконання
+```
+→ Read issue #12, the plan, spec §14, compose and the payment flow; found that `pnpm seed` cannot run in a production image (no Nest CLI, but `dist/seed/cli.js` is already built), that the mock needs `PUBLIC_API_URL=http://backend:3000` to reach the backend inside compose, and that proof 4's late payment must be checked out before the hold lapses. Proposed one design.
+
+### 15.2 · 10:31 UTC
+```text
+approve
+```
+→ Wrote the short design and a three-task plan (compose image → proof tests → verify skill + docs) with a Review Focus on setup failures (stack down, unseeded, `CLOCK_MODE=system`, webhooks not reaching the backend, reruns); commented the plan change on issue #12.
+
+### 15.3 · 10:35 UTC
+```text
+go ahead native
+```
+→ Executed inline: `build(backend)` Dockerfile and compose service (`CLOCK_MODE=controllable`), `test(backend)` four HTTP-only proof tests (5 PROOF lines, all PASS, rerun-safe; a wrong mock key prints FAIL with real stock numbers), `docs:` README (two-command setup), `verify-dropvault` skill, CLAUDE.md and rules; ticked issue #12 steps.
